@@ -115,7 +115,7 @@ training:
 
   # Multi-task learning: predict energy AND experimental Landé g-factor simultaneously
   multitask_gj: true          # Enable multi-task learning (energy + gJ outputs)
-  gj_target_mode: 'residual'  # gJ prediction target:
+  gj_target_mode: 'raw'  # gJ prediction target:
                                #   'raw'      → predict obs_gj directly
                                #   'residual' → predict obs_minus_calc_gj (obs_gj − calc_gj)
                                # Residual mode is preferred: the Cowan code already captures

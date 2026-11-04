@@ -125,8 +125,8 @@ FEATURE_GROUPS = {
         'n_star', 'rydberg_prediction', 'one_over_nstar_sq'
     ],
     'gj_features': [
-        'calc_gj',     # semi-empirical (Cowan code), circular with energy target
-        # lande_g_theoretical ← REMOVED: LS formula is invalid for Co (mixed coupling regime)
+        # 'calc_gj',     # semi-empirical (Cowan code), circular with energy target
+        'lande_g_theoretical', # ← REMOVED: LS formula is invalid for Co (mixed coupling regime)
         # has_lande_theoretical ← REMOVED: redundant with term_known
     ],
     'eigenvalue': [
