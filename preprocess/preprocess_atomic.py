@@ -36,9 +36,9 @@ Raw (intermediate) schema consumed by compute_row_features() — one row/level::
 
 Usage::
 
-    python preprocess_atomic.py --config config_atomic.yaml            # uses dataset_source
-    python preprocess_atomic.py --config config_atomic.yaml --source nist
-    python preprocess_atomic.py --config config_atomic.yaml --source kurucz
+    python preprocess_atomic.py --config config_preprocess.yaml            # uses dataset_source
+    python preprocess_atomic.py --config config_preprocess.yaml --source nist
+    python preprocess_atomic.py --config config_preprocess.yaml --source kurucz
 
 ------------------------------------------------------------------------------
 NOTE FOR A FUTURE STEP (AtomicDataset.py refactor)
@@ -588,7 +588,7 @@ def compute_row_features(row, cfg):
         lande_g_theo = np.nan                        # cannot evaluate
         has_lande = 0
     else:
-        lande_g_theo = 1.0 + lande_so_term / (2.0 * J_sq)
+        lande_g_theo = 1.0 + (J_sq + S_sq - L_sq) / (2.0 * J_sq)
         has_lande = 1
     feat['has_lande_theoretical'] = has_lande
     feat['lande_g_theoretical'] = 0.0 if pd.isna(lande_g_theo) else lande_g_theo
