@@ -1,0 +1,8 @@
+/saved_models/
+.idea/
+.claude/
+artifacts_torch/
+data/archiwum
+data/dirty
+data/stratified_bins5
+visualizations
