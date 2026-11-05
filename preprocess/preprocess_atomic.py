@@ -593,6 +593,12 @@ def compute_row_features(row, cfg):
     feat['has_lande_theoretical'] = has_lande
     feat['lande_g_theoretical'] = 0.0 if pd.isna(lande_g_theo) else lande_g_theo
 
+    # Observed minus theoretical Landé g (analogous to obs_minus_calc_gj, but
+    # against the corrected LS-coupling formula above instead of the Cowan calc_gj).
+    # Uses the NaN-aware lande_g_theo, so this is NaN whenever obs_gj is absent or
+    # the g-factor could not be evaluated (result_S / result_L unknown).
+    feat['obs_minus_lande_g'] = (obs_gj - lande_g_theo) if pd.notna(obs_gj) else np.nan
+
     # --- TASK 1 (cont.): component slots --------------------------------
     for k in ['comp1_S', 'comp1_L', 'comp2_S', 'comp2_L', 'comp3_S', 'comp3_L',
               'subres_S', 'subres_L']:
@@ -710,7 +716,8 @@ def build_column_order(max_valence):
         # Experimental gJ (multi-task target)
         + ['obs_gj', 'has_obs_gj']
         # Theoretical gJ (input feature)
-        + ['calc_gj', 'lande_g_theoretical', 'has_lande_theoretical', 'obs_minus_calc_gj']
+        + ['calc_gj', 'lande_g_theoretical', 'has_lande_theoretical',
+           'obs_minus_calc_gj', 'obs_minus_lande_g']
         # Parsed quantum numbers (resultant term)
         + ['result_S', 'result_L', 'term_known']
         # Angular momentum products

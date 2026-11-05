@@ -103,7 +103,7 @@ FEATURE_GROUPS = {
         '1s', '2s', '2p', '3s', '3p', '3d', '4s', '4p', '4d', '4f', '5s', '5p', '5d', '6s', '6p'
     ],
     'quantum_numbers': [
-        'result_S', 'result_L', 'J', 'parity_computed', 'term_known'
+        'result_S', 'result_L', 'J', 'parity_computed', # 'term_known'
     ],
     'component_terms': [
         'comp1_S', 'comp1_L', 'comp2_S', 'comp2_L', 'comp3_S', 'comp3_L',
@@ -125,8 +125,8 @@ FEATURE_GROUPS = {
         'n_star', 'rydberg_prediction', 'one_over_nstar_sq'
     ],
     'gj_features': [
-        # 'calc_gj',     # semi-empirical (Cowan code), circular with energy target
-        'lande_g_theoretical', # ← REMOVED: LS formula is invalid for Co (mixed coupling regime)
+        # 'calc_gj',     # semi-empirical (Cowan code)
+        'lande_g_theoretical',
         # has_lande_theoretical ← REMOVED: redundant with term_known
     ],
     'eigenvalue': [
