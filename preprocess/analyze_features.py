@@ -496,6 +496,10 @@ def load_csv_element(element, data_dir, ionization_energy) -> pd.DataFrame:
     df["Element"] = element
     if LEVEL_COL not in df.columns:
         sys.exit(f"ERROR: column '{LEVEL_COL}' not in {path}. Available: {df.columns.tolist()}")
+    # Canonicalise the observed Landé g-factor to 'obs_gj' (rich files already use
+    # that name; the NIST/alkali CSVs store it in a 'Lande' column, as a string).
+    if "obs_gj" not in df.columns and "Lande" in df.columns:
+        df["obs_gj"] = pd.to_numeric(df["Lande"], errors="coerce")
     df = add_valence_encoding(df, max_valence=1)
     df = add_rydberg_features(df, LEVEL_COL, {element: ionization_energy})
     df["log_binding_energy"] = np.log(df["binding_energy"].clip(lower=1e-6))
@@ -800,6 +804,37 @@ def plot_feature_target_scatter(df, features, target, elements, pdf):
     plt.close(fig)
 
 
+def plot_gj_vs_energy(df, elements, pdf):
+    """
+    2D scatter of the observed Landé g-factor (obs_gj) vs energy level, coloured
+    by element. Skipped when no measured g-factor is available.
+    """
+    if "obs_gj" not in df.columns:
+        return
+    sub_all = df[[LEVEL_COL, "obs_gj", "Element"]].dropna(subset=[LEVEL_COL, "obs_gj"])
+    if sub_all.empty:
+        return
+
+    fig, ax = plt.subplots(figsize=(12, 6))
+    for el in elements:
+        sub = sub_all[sub_all["Element"] == el]
+        if sub.empty:
+            continue
+        ax.scatter(sub[LEVEL_COL], sub["obs_gj"], s=16, alpha=0.6, edgecolor="none",
+                   color=ELEMENT_COLORS.get(el, "gray"), label=el)
+    ax.set_xlabel(f"Energy level ({LEVEL_COL})", fontsize=11)
+    ax.set_ylabel("Observed Landé g-factor  $g_J$", fontsize=11)
+    ax.tick_params(labelsize=9)
+    ax.grid(True, ls=":", lw=0.5, alpha=0.5)
+    if len([el for el in elements if not sub_all[sub_all["Element"] == el].empty]) > 1:
+        ax.legend(title="Element", fontsize=9, title_fontsize=9)
+    _suptitle(fig, "Landé g-factor vs energy level\n"
+                   f"observed $g_J$ for {len(sub_all)} levels with a measured g-factor")
+    fig.tight_layout()
+    pdf.savefig(fig, bbox_inches="tight")
+    plt.close(fig)
+
+
 def plot_rydberg_residuals(df, elements, pdf):
     if "rydberg_pred" not in df.columns or "n_star" not in df.columns:
         return
@@ -1068,6 +1103,8 @@ def build_pdf(out_path, df, features, elements, targets, mi_results,
         for col, _ in targets:
             if col != log_scatter:
                 plot_feature_target_scatter(df, features, col, elements, pdf)
+
+        plot_gj_vs_energy(df, elements, pdf)
 
         if not no_rydberg:
             plot_rydberg_residuals(df, elements, pdf)

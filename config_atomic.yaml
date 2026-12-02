@@ -47,7 +47,7 @@ dataset:
   # Target column - pick ONE (must exist in the xlsx).
   # Options: "OBS.LEVEL" / "Binding_Energy_cm-1" /
   #          "Log_Binding_Energy_cm-1" / "Inverse_Binding_Energy_cm-1"
-  target_feature: "OBS.LEVEL"
+  target_feature: "Binding_Energy_cm-1"
 
   # Split file (train/val/test indices). Used directly when set.
   split_file: "data/dataset_split_indices_Co.json"
@@ -63,7 +63,7 @@ dataset:
     angular_momentum: true       # J_sq, L_sq, S_sq, lande_so_term
     d_electron: true             # n_3d, d_holes, d_from_half, is_half_filled
     screening: true              # Z_eff, Z_eff_sq
-    spin_orbit: true             # zeta_3d, E_so_estimate
+    spin_orbit: false             # zeta_3d, E_so_estimate
     rydberg: false               # n_star, rydberg_prediction, one_over_nstar_sq
     gj_features: false            # calc_gj, lande_g_theoretical, has_lande_theoretical # only valid when multitask_gj: true
     eigenvalue: false             # EIGENVALUE, delta_e_theory
@@ -104,7 +104,7 @@ dataset:
   # === Retained for utils.py naming/inspection (NOT used for data loading) ===
   # _get_elements_str / get_model_name_from_config / save_dataset_to_xlsx read these.
   elements: ['Co']
-  dataset_source: 'kurucz'
+  dataset_source: 'merged'
   data_dir: "data"
   max_valence_electrons: 9
 
