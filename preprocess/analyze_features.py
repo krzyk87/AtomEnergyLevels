@@ -804,32 +804,67 @@ def plot_feature_target_scatter(df, features, target, elements, pdf):
     plt.close(fig)
 
 
-def plot_gj_vs_energy(df, elements, pdf):
+def plot_gj_or_qdefect_vs_energy(df, elements, pdf):
     """
-    2D scatter of the observed Landé g-factor (obs_gj) vs energy level, coloured
-    by element. Skipped when no measured g-factor is available.
+    2D scatter vs energy level, coloured by element.
+
+    The y-quantity is chosen per element by its physics:
+      * transition metals  → observed Landé g-factor (obs_gj);
+      * alkali atoms        → quantum defect (δ = n − n*), since gj is not the
+                              quantity of interest there.
+
+    Alkali atoms are detected by a non-NaN quantum defect, which preprocessing
+    computes only for single-valence Rydberg series. When a run contains both
+    kinds, two panels are drawn (g-factor and quantum defect); otherwise one.
     """
-    if "obs_gj" not in df.columns:
-        return
-    sub_all = df[[LEVEL_COL, "obs_gj", "Element"]].dropna(subset=[LEVEL_COL, "obs_gj"])
-    if sub_all.empty:
+    has_qd = "quantum_defect" in df.columns
+    has_gj = "obs_gj" in df.columns
+
+    # Classify each requested element: alkali (has a quantum defect) vs other.
+    alkali, other = [], []
+    for el in elements:
+        sub = df[df["Element"] == el]
+        if has_qd and sub["quantum_defect"].notna().any():
+            alkali.append(el)
+        else:
+            other.append(el)
+
+    # Build the panels that actually have data.
+    panels = []  # (ycol, ylabel, short, element_list)
+    if has_gj:
+        gj_elems = [el for el in other
+                    if df[df["Element"] == el]["obs_gj"].notna().any()]
+        if gj_elems:
+            panels.append(("obs_gj", "Observed Landé g-factor  $g_J$",
+                           "g-factor", gj_elems))
+    if has_qd and alkali:
+        panels.append(("quantum_defect", r"Quantum defect  $\delta = n - n^*$",
+                       "quantum defect", alkali))
+    if not panels:
         return
 
-    fig, ax = plt.subplots(figsize=(12, 6))
-    for el in elements:
-        sub = sub_all[sub_all["Element"] == el]
-        if sub.empty:
-            continue
-        ax.scatter(sub[LEVEL_COL], sub["obs_gj"], s=16, alpha=0.6, edgecolor="none",
-                   color=ELEMENT_COLORS.get(el, "gray"), label=el)
-    ax.set_xlabel(f"Energy level ({LEVEL_COL})", fontsize=11)
-    ax.set_ylabel("Observed Landé g-factor  $g_J$", fontsize=11)
-    ax.tick_params(labelsize=9)
-    ax.grid(True, ls=":", lw=0.5, alpha=0.5)
-    if len([el for el in elements if not sub_all[sub_all["Element"] == el].empty]) > 1:
-        ax.legend(title="Element", fontsize=9, title_fontsize=9)
-    _suptitle(fig, "Landé g-factor vs energy level\n"
-                   f"observed $g_J$ for {len(sub_all)} levels with a measured g-factor")
+    fig, axes = plt.subplots(1, len(panels),
+                             figsize=(12 if len(panels) == 1 else 16, 6),
+                             squeeze=False)
+    axes = axes[0]
+    for ax, (ycol, ylabel, short, els) in zip(axes, panels):
+        sub_all = df[df["Element"].isin(els)][[LEVEL_COL, ycol, "Element"]] \
+            .dropna(subset=[LEVEL_COL, ycol])
+        for el in els:
+            sub = sub_all[sub_all["Element"] == el]
+            if sub.empty:
+                continue
+            ax.scatter(sub[LEVEL_COL], sub[ycol], s=16, alpha=0.6, edgecolor="none",
+                       color=ELEMENT_COLORS.get(el, "gray"), label=el)
+        ax.set_xlabel(f"Energy level ({LEVEL_COL})", fontsize=11)
+        ax.set_ylabel(ylabel, fontsize=11)
+        ax.grid(True, ls=":", lw=0.5, alpha=0.5)
+        ax.tick_params(labelsize=9)
+        if len(els) > 1:
+            ax.legend(title="Element", fontsize=9, title_fontsize=9)
+        ax.set_title(f"{short} — {len(sub_all)} levels", fontsize=10)
+
+    _suptitle(fig, "g-factor / quantum defect vs energy level")
     fig.tight_layout()
     pdf.savefig(fig, bbox_inches="tight")
     plt.close(fig)
@@ -1104,7 +1139,7 @@ def build_pdf(out_path, df, features, elements, targets, mi_results,
             if col != log_scatter:
                 plot_feature_target_scatter(df, features, col, elements, pdf)
 
-        plot_gj_vs_energy(df, elements, pdf)
+        plot_gj_or_qdefect_vs_energy(df, elements, pdf)
 
         if not no_rydberg:
             plot_rydberg_residuals(df, elements, pdf)
