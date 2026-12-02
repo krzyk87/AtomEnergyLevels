@@ -241,6 +241,81 @@ def get_experiment_tags(config) -> str:
     return f"{target_tag}_{weight_tag}_{rydberg_tag}"
 
 
+def get_gpr_tag(config) -> str:
+    """
+    Build the short kernel tag for a GPR run, e.g. 'matern2.5-ard', 'rbf-iso',
+    'matern1.5-ard-trval'.
+
+    Encodes:
+        kernel            rbf / matern{nu} / rq
+        ard vs isotropic  '-ard' / '-iso'
+        fit_on            '-trval' appended when fit_on == 'train_val'
+
+    Used by get_model_tag() and get_gpr_model_path() so the model tag, checkpoint
+    name, prediction columns and length-scale sheet all agree.
+    """
+    gcfg = config.get("gpr", {}) or {}
+    kernel = str(gcfg.get("kernel", "matern")).lower()
+
+    if kernel == "matern":
+        nu = gcfg.get("matern_nu", 2.5)
+        # 2.5 → '2.5', 2.0 → '2' (drop a trailing .0 for readability)
+        nu_str = (f"{float(nu):g}")
+        kernel_tag = f"matern{nu_str}"
+    elif kernel == "rational_quadratic":
+        kernel_tag = "rq"
+    else:  # rbf (and any unknown kernel falls back to its own name)
+        kernel_tag = kernel
+
+    ard_tag = "ard" if gcfg.get("ard", True) else "iso"
+    tag = f"{kernel_tag}-{ard_tag}"
+
+    if str(gcfg.get("fit_on", "train")).lower() == "train_val":
+        tag += "-trval"
+    return tag
+
+
+def get_model_tag(config, family: str) -> str:
+    """
+    Return a short, model-identifying tag used in prediction-column names and the
+    results sheet so runs from different model families with the SAME target /
+    weight tags are never silently merged into one column.
+
+    family:
+        'nn'       → 'nn-128-64-32'   (hidden-layer sizes)
+        'baseline' → 'rf' / 'xgb' / 'gb' / 'lin'
+        'gpr'      → 'gpr-matern2.5-ard[-trval]'  (see get_gpr_tag)
+    """
+    if family == "nn":
+        layers_str = "-".join(str(h) for h in config.model.hidden_layers)
+        return f"nn-{layers_str}"
+
+    if family == "baseline":
+        baseline_short = {
+            "random_forest": "rf",
+            "xgboost": "xgb",
+            "gradient_boosting": "gb",
+            "linear_reg": "lin",
+        }
+        model_type = config.model.get("baseline_model", "baseline")
+        return baseline_short.get(model_type, model_type)
+
+    if family == "gpr":
+        return f"gpr-{get_gpr_tag(config)}"
+
+    raise ValueError(f"Unknown model family '{family}'. Use 'nn' / 'baseline' / 'gpr'.")
+
+
+def model_family_from_config(config) -> str:
+    """Map config.model.architecture to a model family ('nn' / 'baseline' / 'gpr')."""
+    arch = str(config.model.get("architecture", "dense_nn"))
+    if arch == "baseline_ml":
+        return "baseline"
+    if arch == "gpr":
+        return "gpr"
+    return "nn"
+
+
 def get_model_name_from_config(config) -> str:
     """
     Generate model checkpoint filename from configuration.
@@ -291,7 +366,9 @@ def get_metrics_filename(config) -> str:
     return f"metrics_{elements_str}_{tags}.csv"
 
 
-def append_metrics_to_excel(config, test_metrics, train_metrics=None, val_metrics=None, features=None):
+def append_metrics_to_excel(config, test_metrics, train_metrics=None, val_metrics=None, features=None,
+                            model_family=None, model_tag=None, split_file=None, split_hash=None,
+                            gpr_info=None):
     """
     Append one experiment row (config settings + metrics) to results Excel file.
 
@@ -305,6 +382,19 @@ def append_metrics_to_excel(config, test_metrics, train_metrics=None, val_metric
         val_metrics:   optional dict of best-epoch validation metrics
         features:      optional dict with int — number of input features used by the model, and list[str] — names
                         of input features
+        model_family:  'nn' / 'baseline' / 'gpr'. If None, derived from
+                       config.model.architecture. Drives which NN-only config
+                       fields are written (they are left BLANK for baseline / gpr
+                       rows rather than copied from a config GPR never used).
+        model_tag:     short model identity tag (see get_model_tag). If None it is
+                       derived from the family.
+        split_file:    path to the train/val/test split JSON used by this run.
+        split_hash:    hash of the train/val/test index lists (identical runs on
+                       the same split share it — used to confirm NN vs GPR parity).
+        gpr_info:      optional dict of GPR-specific fields (written only for gpr
+                       rows): gpr_kernel, gpr_ard, gpr_fit_on, gpr_n_restarts,
+                       gpr_fitted_kernel, gpr_log_marginal_likelihood,
+                       gpr_noise_level, fit_time_s.
     """
     import pandas as pd
     from datetime import datetime
@@ -359,28 +449,57 @@ def append_metrics_to_excel(config, test_metrics, train_metrics=None, val_metric
 
     # Config: general
     row["elements"] = elements_str
-    row["max_epochs"] = config.general.epochs
-    row["optimizer"] = config.general.optimizer
-    row["lr"] = config.general.lr
-    row["weight_decay"] = config.general.weight_decay
-    row["batch_size"] = config.general.batch_size
-    row["patience"] = config.general.patience
+
+    # Model family / identity (NEW) — so rows from different families with the same
+    # target/weight tags are distinguishable and NN vs GPR split parity is auditable.
+    family = model_family or model_family_from_config(config)
+    row["model_family"] = family
+    if model_tag is None:
+        try:
+            model_tag = get_model_tag(config, family)
+        except Exception:
+            model_tag = None
+    row["model_tag"] = model_tag
+    row["split_file"] = split_file
+    row["split_hash"] = split_hash
+
+    is_nn = (family == "nn")
+
+    # Config: general — NN-only training hyperparameters. Left BLANK ("") for
+    # baseline / gpr rows instead of copying values those models never used.
+    row["max_epochs"] = config.general.epochs if is_nn else ""
+    row["optimizer"] = config.general.optimizer if is_nn else ""
+    row["lr"] = config.general.lr if is_nn else ""
+    row["weight_decay"] = config.general.weight_decay if is_nn else ""
+    row["batch_size"] = config.general.batch_size if is_nn else ""
+    row["patience"] = config.general.patience if is_nn else ""
 
     # Config: model
-    if config.model.architecture == "baseline_ml":
+    if family == "baseline":
         row["architecture"] = config.model.get("baseline_model", "baseline_ml")
+    elif family == "gpr":
+        row["architecture"] = "gpr"
     else:
         row["architecture"] = config.model.architecture
-    row["hidden_layers"] = "-".join(str(h) for h in config.model.hidden_layers)
-    row["dropout"] = config.model.dropout
-    row["activation"] = config.model.activation
-    row["use_batch_norm"] = config.model.use_batch_norm
+    # NN-only architecture fields (blank for baseline / gpr).
+    row["hidden_layers"] = "-".join(str(h) for h in config.model.hidden_layers) if is_nn else ""
+    row["dropout"] = config.model.dropout if is_nn else ""
+    row["activation"] = config.model.activation if is_nn else ""
+    row["use_batch_norm"] = config.model.use_batch_norm if is_nn else ""
 
-    # Config: training
-    row["criterion"] = config.training.criterion
-    row["use_focal_loss"] = config.training.get("use_focal_loss", False)
-    row["gradient_clip"] = config.training.gradient_clip
-    row["lr_scheduler"] = config.training.lr_scheduler
+    # Config: training — NN-only loss / optimisation settings (blank otherwise).
+    row["criterion"] = config.training.criterion if is_nn else ""
+    row["use_focal_loss"] = config.training.get("use_focal_loss", False) if is_nn else ""
+    row["gradient_clip"] = config.training.gradient_clip if is_nn else ""
+    row["lr_scheduler"] = config.training.lr_scheduler if is_nn else ""
+
+    # GPR-specific fields (written for gpr rows only; blank for nn / baseline).
+    gpr_fields = ["gpr_kernel", "gpr_ard", "gpr_fit_on", "gpr_n_restarts",
+                  "gpr_fitted_kernel", "gpr_log_marginal_likelihood",
+                  "gpr_noise_level", "fit_time_s"]
+    gpr_info = gpr_info or {}
+    for f in gpr_fields:
+        row[f] = gpr_info.get(f, "") if family == "gpr" else ""
 
     new_df = pd.DataFrame([row])
 
@@ -408,6 +527,36 @@ def append_metrics_to_excel(config, test_metrics, train_metrics=None, val_metric
         fallback = results_path.replace(".xlsx", "_metrics.csv")
         combined_df.to_csv(fallback, index=False)
         print(f"Warning: could not write Excel ({exc}). Saved to {fallback} instead.")
+
+
+def compute_split_hash(split_lists: dict) -> str:
+    """
+    Return an md5 hash of the train/val/test index lists.
+
+    Two runs that share a split file produce the same hash, so NN and GPR runs can
+    be confirmed to have used identical train/val/test rows.
+    """
+    import hashlib
+    import json as _json
+    payload = {k: list(split_lists.get(k, [])) for k in ("train", "val", "test")}
+    return hashlib.md5(_json.dumps(payload, sort_keys=True).encode()).hexdigest()
+
+
+def load_split_info(split_file: str):
+    """
+    Return (split_file, split_hash) for a split-indices JSON path.
+
+    If the file is missing/unreadable the hash is None (the caller still records
+    the intended path).
+    """
+    import json as _json
+    if split_file and os.path.exists(split_file):
+        try:
+            with open(split_file, "r") as f:
+                return split_file, compute_split_hash(_json.load(f))
+        except Exception:
+            return split_file, None
+    return split_file, None
 
 
 def extract_element_from_filename(filepath: str) -> str:

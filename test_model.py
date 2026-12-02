@@ -30,7 +30,8 @@ import os
 from AtomicDataset import AtomicDataset
 from AtomicModel import create_model
 from utils import (load_checkpoint, get_model_name_from_config,
-                   append_metrics_to_excel, _get_elements_str, get_experiment_tags)
+                   append_metrics_to_excel, _get_elements_str, get_experiment_tags,
+                   get_model_tag, load_split_info)
 
 
 def compute_metrics(
@@ -277,20 +278,35 @@ def save_predictions_excel(
     test_dataset: AtomicDataset,
     config,
     gj_results=None,
+    model_tag=None,
+    extra_columns=None,
 ):
     """
     Append a prediction column for the current run to results/predictions_{element}.xlsx.
 
     On the first run the file is created with fixed identifier/feature columns and
     True_Energy_cm-1.  Every subsequent run adds one new column named
-    'Predicted_{tags}_ev{max_valence_electrons}', joined on the stable original
-    DataFrame index so row order is never disturbed.
+    'Predicted_{model_tag}_{tags}_ev{max_valence_electrons}' (model_tag omitted for
+    legacy callers that pass none), joined on the stable original DataFrame index so
+    row order is never disturbed.
+
+    Including model_tag in the column name is what lets a GPR (or baseline) run with
+    the SAME target/weight tags as an NN run add its own column instead of being
+    silently dropped by the "only add columns not already present" merge. If a
+    column name still collides, a '_runK' suffix (next free K) is appended to ALL
+    of this run's per-run columns (and a ⚠ is printed) rather than skipping silently.
 
     Args:
-        predictions:  Model predictions in cm⁻¹ (after inverse transform)
-        targets:      True values in cm⁻¹ (after inverse transform)
-        test_dataset: Test AtomicDataset (provides df, indices, feature names)
-        config:       OmegaConf config
+        predictions:   Model predictions in cm⁻¹ (after inverse transform)
+        targets:       True values in cm⁻¹ (after inverse transform)
+        test_dataset:  Test AtomicDataset (provides df, indices, feature names)
+        config:        OmegaConf config
+        gj_results:    optional multi-task gJ results (NN only)
+        model_tag:     short model-identity tag inserted into the column names
+                       (see utils.get_model_tag). None keeps the legacy naming.
+        extra_columns: optional {prefix: 1-D array} of extra per-run columns, each
+                       written as '{prefix}_{model_tag}_{tags}_ev{n}' aligned to
+                       `predictions` (used by GPR for Std / Lower / Upper).
     """
     elements_str = _get_elements_str(config)
     results_dir = "results"
@@ -300,7 +316,9 @@ def save_predictions_excel(
 
     max_val_e = config.dataset.get("max_valence_electrons", 1)
     tags = get_experiment_tags(config)
-    pred_col = f"Predicted_{tags}_ev{max_val_e}"
+    # Suffix shared by every per-run column of this run.
+    suffix = f"{model_tag}_{tags}_ev{max_val_e}" if model_tag else f"{tags}_ev{max_val_e}"
+    pred_col = f"Predicted_{suffix}"
 
     feature_names = test_dataset.get_feature_names()
     indices = list(test_dataset.indices)
@@ -319,6 +337,18 @@ def save_predictions_excel(
     run_df["True_Energy_cm-1"] = targets.flatten()
     run_df[pred_col] = predictions.flatten()
 
+    # Per-run columns are the ones named with this run's suffix — they are the ones
+    # that may need a _runK bump on collision. Ground-truth columns (True_Energy_cm-1,
+    # gj_observed, gj_mask, features, identifiers) are shared and never bumped.
+    per_run_cols = [pred_col]
+
+    # Extra per-run columns (GPR uncertainty: Std / Lower / Upper).
+    if extra_columns:
+        for prefix, arr in extra_columns.items():
+            col = f"{prefix}_{suffix}"
+            run_df[col] = np.asarray(arr).flatten()
+            per_run_cols.append(col)
+
     # Append gJ columns when running in multi-task mode. gj_observed / gj_mask are
     # run-independent ground truth (written once, like True_Energy_cm-1); the gJ
     # prediction is per-run — named with the model tags exactly like the energy
@@ -326,10 +356,11 @@ def save_predictions_excel(
     # overwriting a shared one.
     gj_pred_col = None
     if gj_results is not None:
-        gj_pred_col = f"gj_Predicted_{tags}_ev{max_val_e}"
+        gj_pred_col = f"gj_Predicted_{suffix}"
         run_df[gj_pred_col]   = gj_results["gj_predicted"]
         run_df["gj_observed"] = gj_results["gj_observed"]
         run_df["gj_mask"]     = gj_results["gj_mask"].astype(int)  # 1=observed, 0=missing
+        per_run_cols.append(gj_pred_col)
 
     run_df = run_df.sort_values("True_Energy_cm-1", ascending=True).reset_index(drop=True)
 
@@ -337,11 +368,25 @@ def save_predictions_excel(
     if os.path.exists(results_path):
         try:
             existing_df = pd.read_excel(results_path, sheet_name=sheet_name)
+
+            # Collision handling: if any per-run column already exists, bump ALL of
+            # this run's per-run columns by the same '_runK' (next free K) so they
+            # stay aligned, and warn — never skip a column silently.
+            if any(c in existing_df.columns for c in per_run_cols):
+                k = 2
+                while any(f"{c}_run{k}" in existing_df.columns for c in per_run_cols):
+                    k += 1
+                rename_map = {c: f"{c}_run{k}" for c in per_run_cols}
+                print(f"  ⚠ Prediction column(s) already present; appending '_run{k}' "
+                      f"to this run's columns to avoid overwrite: "
+                      f"{list(rename_map.values())}")
+                run_df = run_df.rename(columns=rename_map)
+                per_run_cols = [rename_map[c] for c in per_run_cols]
+
             # Bring in every column this run produced that the file does not already
-            # have: the per-run energy prediction, the per-run gJ prediction, and —
-            # the first time a multi-task run is recorded — the gj_observed / gj_mask
-            # ground-truth columns. Columns already present (features, identifiers,
-            # earlier runs' predictions) are left untouched.
+            # have: the (possibly bumped) per-run columns and — the first time a
+            # multi-task run is recorded — the gj_observed / gj_mask ground-truth
+            # columns. Columns already present are left untouched.
             new_cols = [c for c in run_df.columns
                         if c != "_df_index" and c not in existing_df.columns]
             combined_df = existing_df.merge(
@@ -363,8 +408,7 @@ def save_predictions_excel(
         else:
             with pd.ExcelWriter(results_path, engine="openpyxl") as writer:
                 combined_df.to_excel(writer, sheet_name=sheet_name, index=False)
-        appended = [pred_col] + ([gj_pred_col] if gj_pred_col else [])
-        print(f"Appended prediction column(s) {appended} to {results_path}")
+        print(f"Appended prediction column(s) {per_run_cols} to {results_path}")
     except Exception as exc:
         fallback = results_path.replace(".xlsx", "_predictions.csv")
         combined_df.to_csv(fallback, index=False)
@@ -493,18 +537,27 @@ def test_one_run(
         "target_column": test_dataset.target_column,
     }
 
+    # Model identity + split provenance (so NN rows carry the same annotation
+    # columns as GPR / baseline rows and NN-vs-GPR split parity is auditable).
+    nn_tag = get_model_tag(config, "nn")
+    split_file, split_hash = load_split_info(test_dataset._get_split_file_path())
+
     # Append metrics + config settings to results Excel file
     append_metrics_to_excel(
         config, metrics,
         train_metrics=train_metrics,
         val_metrics=val_metrics,
-        features=features_config
+        features=features_config,
+        model_family="nn",
+        model_tag=nn_tag,
+        split_file=split_file,
+        split_hash=split_hash,
     )
 
     # Save predictions (appended as a new column to the shared Excel file)
     # gj_results is forwarded so gJ columns are added when running in multi-task mode
     save_predictions_excel(predictions_cm, targets_cm, test_dataset, config,
-                           gj_results=gj_results)
+                           gj_results=gj_results, model_tag=nn_tag)
     
     return metrics
 

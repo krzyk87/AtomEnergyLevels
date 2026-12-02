@@ -20,7 +20,7 @@ general:
   device: cuda                  # Device: cuda / cpu
 
 model:
-  architecture: dense_nn        # Model type: dense_nn / baseline_ml
+  architecture: gpr        # Model type: dense_nn / baseline_ml / gpr
   hidden_layers: [128, 64, 32]  # Hidden layer sizes for dense NN     # 128, 64, 32
   dropout: 0.0                  # Dropout rate (0.0 to disable)
   activation: elu              # Activation function: relu / leaky_relu / elu
@@ -50,7 +50,7 @@ dataset:
   target_feature: "Binding_Energy_cm-1"
 
   # Split file (train/val/test indices). Used directly when set.
-  split_file: "data/dataset_split_indices_Co.json"
+  split_file: "data/dataset_split_indices_K_70-15-15_nist.json"
 
   # === Feature group toggles ===
   # Each group maps to a fixed set of columns in the rich xlsx (see FEATURE_GROUPS
@@ -103,8 +103,8 @@ dataset:
 
   # === Retained for utils.py naming/inspection (NOT used for data loading) ===
   # _get_elements_str / get_model_name_from_config / save_dataset_to_xlsx read these.
-  elements: ['Co']
-  dataset_source: 'merged'
+  elements: ['K']
+  dataset_source: 'nist'
   data_dir: "data"
   max_valence_electrons: 9
 
@@ -135,6 +135,25 @@ permutation_importance:
   n_repeats: 30
   random_seed: 42
   output_dir: null  # if null, uses the same directory as the model checkpoint
+
+# =============================================================================
+# Gaussian Process Regression (used only by main_gpr.py)
+# =============================================================================
+gpr:
+  kernel: matern                # rbf / matern / rational_quadratic
+  matern_nu: 2.5                # 0.5 / 1.5 / 2.5 (matern only)
+  ard: true                     # one length-scale per input feature (Automatic Relevance Determination)
+  length_scale_init: 1.0
+  length_scale_bounds: [1.0e-2, 1.0e+3]
+  constant_value_init: 1.0      # signal variance (amplitude) of the kernel
+  constant_value_bounds: [1.0e-3, 1.0e+3]
+  noise_level_init: 1.0e-2      # WhiteKernel noise, in standardized-target units
+  noise_level_bounds: [1.0e-8, 1.0e+1]
+  n_restarts_optimizer: 10      # random restarts of the marginal-likelihood optimizer
+  normalize_y: true             # always recommended for GPR
+  fit_on: train                 # train / train_val  (see Step 3)
+  confidence_level: 0.95        # for prediction intervals in the output files
+  save_lengthscales: true       # write learned ARD length-scales per feature
 
 logging:
   use_wandb: false              # Enable Weights & Biases logging

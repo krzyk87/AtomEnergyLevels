@@ -164,6 +164,35 @@ def build_table_rows(df: pd.DataFrame, best_mae: float) -> str:
     return "\n".join(html)
 
 
+def _derive_architecture(df: pd.DataFrame) -> str:
+    """
+    Human-readable "Architecture" summary for the report header.
+
+    Uses the model_tag / model_family columns written by the current pipeline when
+    present (so GPR and baseline runs are labelled correctly), and falls back to the
+    old hidden_layers mode for legacy rows that lack those columns.
+    """
+    def _mode(series):
+        s = series.dropna()
+        s = s[s.astype(str).str.strip() != ""]
+        return s.mode()[0] if not s.empty else None
+
+    if "model_tag" in df.columns:
+        tag = _mode(df["model_tag"])
+        if tag is not None:
+            families = (df["model_family"].dropna().unique().tolist()
+                        if "model_family" in df.columns else [])
+            if len(families) > 1:
+                return f"mixed ({', '.join(sorted(map(str, families)))})"
+            return str(tag)
+
+    if "hidden_layers" in df.columns:
+        hl = _mode(df["hidden_layers"])
+        if hl is not None:
+            return str(hl)
+    return "—"
+
+
 def _color_class(v, vmin, vmax):
     if vmax == vmin:
         return ""
@@ -454,8 +483,11 @@ def generate_report(element: str, results_dir: str, out_path: str, experiments_t
     best_cfg  = (f"{best_row['target']} + {WEIGHT_LABELS.get(best_row['weight'], best_row['weight'])}, "
                  f"{best_row['n_features']} features")
 
-    # Config summary from most common values
-    arch  = df["hidden_layers"].mode()[0] if "hidden_layers" in df.columns else "—"
+    # Config summary from most common values.
+    # Prefer the model identity columns (model_tag / model_family) written by the
+    # current pipeline; fall back to the NN hidden-layers mode for older rows that
+    # predate those columns.
+    arch = _derive_architecture(df)
     optim = df["optimizer"].mode()[0] if "optimizer" in df.columns else "Adam"
     lr    = df["lr"].mode()[0] if "lr" in df.columns else "—"
     wd    = df["weight_decay"].mode()[0] if "weight_decay" in df.columns else "—"

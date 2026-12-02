@@ -31,10 +31,13 @@ This project applies neural networks to predict atomic energy levels, reducing t
 
 ```
 atomic_energy_prediction/
-├── config_atomic.yaml       # Configuration file
-├── main.py                  # Main training/testing script
+├── config_atomic.yaml       # Configuration file (incl. gpr: section)
+├── main.py                  # Main NN training/testing script
+├── main_gpr.py             # GPR entry point (energy + uncertainty)
 ├── train_model.py          # Training logic
 ├── test_model.py           # Evaluation logic
+├── baseline_models.py      # scikit-learn baselines (RF / XGB / GB / linear)
+├── gpr_model.py            # Gaussian Process Regression model family
 ├── AtomicDataset.py        # Dataset class
 ├── AtomicModel.py          # Neural network model
 ├── utils.py                # Utility functions
@@ -124,6 +127,97 @@ dataset:
   normalize_target: true        # Standardize outputs
   add_derived_features: true    # Add total_electrons, etc.
 ```
+
+---
+
+## Gaussian Process Regression (GPR)
+
+GPR (`main_gpr.py`) is a **separate model family** whose results are directly
+comparable to the MLP: it reuses the same rich feature file, the **same
+train/val/test split JSON**, the same metrics, and the same result files
+(`results/predictions_*.xlsx`, `results/results_*.xlsx`). Unlike the MLP it also
+reports a **calibrated predictive uncertainty** (σ, prediction intervals, coverage,
+NLPD). Exact GPR is used (scikit-learn `GaussianProcessRegressor`), which is cheap
+on these small datasets. GPR models **energy only** — the multi-task gJ head is
+NN-only.
+
+### How to run
+
+```bash
+# Train and test on the current config (Co, merged source)
+python main_gpr.py
+
+# Train only / test only / custom config / explicit checkpoint
+python main_gpr.py --train_only
+python main_gpr.py --test_only
+python main_gpr.py --config my_config.yaml
+python main_gpr.py --test_only --checkpoint saved_models/gpr_Co_merged_matern2.5-ard_binded_no-weights_no-ryd.pkl
+```
+
+GPR **reuses the split created by the NN pipeline** and never writes a new split
+silently. If the split file is missing it stops with a clear message; pass
+`--allow_new_split` to let it create one via the normal `AtomicDataset` logic
+(run `python main.py --train_only` first to create it the usual way).
+
+### Config keys (`gpr:` section in `config_atomic.yaml`)
+
+```yaml
+gpr:
+  kernel: matern            # rbf / matern / rational_quadratic
+  matern_nu: 2.5            # 0.5 / 1.5 / 2.5 (matern only)
+  ard: true                # one length-scale per feature (ARD); false = isotropic
+  length_scale_init: 1.0
+  length_scale_bounds: [1.0e-2, 1.0e+3]
+  constant_value_init: 1.0 # kernel amplitude (signal variance)
+  constant_value_bounds: [1.0e-3, 1.0e+3]
+  noise_level_init: 1.0e-2 # WhiteKernel noise (standardized-target units)
+  noise_level_bounds: [1.0e-8, 1.0e+1]
+  n_restarts_optimizer: 10 # random restarts of the marginal-likelihood optimizer
+  normalize_y: true
+  fit_on: train            # train / train_val (train_val folds val in; val metrics = NaN)
+  confidence_level: 0.95   # for the prediction intervals written to the output files
+  save_lengthscales: true  # write learned ARD length-scales per feature
+```
+
+The kernel is `ConstantKernel * BaseKernel(ARD or isotropic) + WhiteKernel`, built
+in `build_kernel()` (new kernels are one `elif` away).
+
+### Output
+
+- **`results/predictions_<elements>.xlsx`** gains, per run, columns tagged with the
+  model identity so they are never confused with the NN's:
+  `Predicted_gpr-matern2.5-ard_<tags>`, plus `Std_…`, `Lower95_…`, `Upper95_…`
+  (the CI number follows `confidence_level`). All in cm⁻¹. Prediction intervals are
+  converted through `inverse_transform_target`, so they are correctly asymmetric for
+  binding/log/inverse targets.
+- **`results/results_<elements>.xlsx`** gains one metrics row with
+  `model_family = gpr`, `model_tag`, `split_file`, `split_hash` (identical to the NN
+  run's → same rows), the GPR fields (`gpr_kernel`, `gpr_ard`, `gpr_fit_on`,
+  `gpr_fitted_kernel`, `gpr_log_marginal_likelihood`, `gpr_noise_level`,
+  `fit_time_s`), and the **uncertainty metrics**: `test_mean_pred_std`,
+  `test_median_pred_std`, `test_coverage_1sigma`/`_2sigma`/`_ci`, `test_nlpd`,
+  `test_spearman_abs_err_vs_std`. NN-only fields are left blank on GPR (and baseline)
+  rows.
+- **`results/gpr_lengthscales_<elements>.xlsx`** — one row per feature
+  (feature, length-scale, relevance = 1/length-scale, rank, run tag). A short
+  length-scale = the model is sensitive to that feature; a length-scale pinned at the
+  upper bound = the feature is effectively irrelevant.
+- **`results/gpr_uncertainty_<elements>_<tag>.png`** — parity plot with ±z·σ error
+  bars and an |error| vs σ scatter.
+
+A JSON sidecar (`saved_models/gpr_*_meta.json`) stores the fitted kernel, log
+marginal likelihood, learned noise and length-scales, split hash, and fit time.
+
+### Reading the uncertainty metrics
+
+- **coverage_1σ / 2σ** ≈ 0.68 / 0.95 for a well-calibrated model. Much *lower* =
+  over-confident (σ too small); much *higher* = under-confident (σ too wide).
+- **spearman_abs_err_vs_std** — does the predicted σ *rank* the actual errors?
+  Near 0 means σ does not tell you which predictions to trust.
+- For GPR, **train MAE ≪ val/test MAE** is expected (it nearly interpolates the
+  training rows). A learned noise level at its lower bound can signal
+  overfitting/duplicate inputs; length-scales at a bound mean the feature is
+  irrelevant or the bounds are too tight.
 
 ---
 
@@ -232,7 +326,7 @@ The network discovers relationships like:
 
 ### Short-term Enhancements
 - [ ] Feature importance analysis
-- [ ] Uncertainty quantification (prediction intervals)
+- [x] Uncertainty quantification (prediction intervals) — see GPR (`main_gpr.py`)
 - [ ] Multi-element training (Na, K, Rb, etc.)
 - [ ] Hyperparameter tuning with grid search
 

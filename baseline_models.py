@@ -33,6 +33,8 @@ from utils import (
     get_experiment_tags,
     append_metrics_to_excel,
     _get_elements_str,
+    get_model_tag,
+    load_split_info,
 )
 
 
@@ -224,8 +226,13 @@ def test_baseline_run(
     test_metrics = compute_metrics(predictions_cm, targets_cm)
     print_metrics(test_metrics)
 
+    # ── Model identity + split provenance ──────────────────────────────────────
+    baseline_tag = get_model_tag(config, "baseline")
+    split_file, split_hash = load_split_info(test_dataset._get_split_file_path())
+
     # ── Save predictions column to predictions_{elements}.xlsx ─────────────────
-    save_predictions_excel(predictions_cm, targets_cm, test_dataset, config)
+    save_predictions_excel(predictions_cm, targets_cm, test_dataset, config,
+                           model_tag=baseline_tag)
 
     # ── Append metrics row to results_{elements}.xlsx ──────────────────────────
     features_info = {
@@ -238,6 +245,10 @@ def test_baseline_run(
         train_metrics=train_metrics,
         val_metrics=val_metrics,
         features=features_info,
+        model_family="baseline",
+        model_tag=baseline_tag,
+        split_file=split_file,
+        split_hash=split_hash,
     )
 
     return test_metrics
