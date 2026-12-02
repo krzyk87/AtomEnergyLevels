@@ -309,6 +309,8 @@ class AtomicDataset(Dataset):
         else:
             self.y_gj = None
             self.gj_mask = None
+            self.calc_gj = None
+            self.gj_theoretical = None
 
         print(f"{subset.capitalize()} set: {len(self)} samples, {self.X.shape[1]} features")
 
@@ -1028,40 +1030,47 @@ class AtomicDataset(Dataset):
         """
         Extract the Landé g-factor auxiliary target for multi-task learning.
 
-        Two modes, controlled by config.training.gj_target_mode:
+        Three modes, controlled by config.training.gj_target_mode:
 
-        'raw' (default for backward compatibility):
+        'raw' (default):
             Target = obs_gj (experimental gJ, NaN where unobserved).
             The model predicts the absolute gJ value directly.
 
-        'residual' (preferred for Co I):
+        'residual':
             Target = obs_minus_calc_gj = obs_gj − calc_gj.
-            The Cowan code already captures the dominant LS-coupling variance in
-            gJ, so the ML head learns only the residual correction. This reduces
-            the effective prediction range from ~3 units to ~0.1 units, which
-            improves convergence and avoids the model wasting capacity on physics
-            already handled by the semi-empirical baseline.
-            self.calc_gj is stored so that inverse_transform_gj() can recover
-            the original obs_gj scale for evaluation.
+            The ML head learns only the residual correction over the Cowan-code
+            baseline, reducing the prediction range from ~3 to ~0.1 units.
+            self.calc_gj is stored so inverse_transform_gj() can recover obs_gj.
 
-        In both modes:
-            gJ is NOT normalised — it is dimensionless with a small numeric range
-            (~−1 to 4 for Co I) that does not benefit from StandardScaler
-            normalisation.
+        'ratio':
+            Target = lande_g_theoretical / obs_gj.
+            The ratio between the LS-coupling theoretical gJ and the observed gJ
+            quantifies how much configuration mixing deviates from pure LS coupling
+            (1.0 = perfect LS; deviations reveal J-mixing and intermediate coupling).
+            Rows where obs_gj ≈ 0 are excluded from supervision (mask = 0).
+            self.gj_theoretical is stored so inverse_transform_gj() can recover
+            obs_gj ≈ lande_g_theoretical / ratio_pred for evaluation.
+
+        In all modes:
+            gJ is NOT normalised — dimensionless values that do not benefit from
+            StandardScaler.
 
         Reads from the rich XLSX (preprocess_atomic.py output):
-            obs_gj           — experimental gJ (NaN where unobserved)
-            obs_minus_calc_gj — obs_gj − calc_gj (NaN where obs_gj is absent)
-            calc_gj          — Cowan-code gJ (always present)
-            has_obs_gj       — 0/1 mask (1 = observed)
+            obs_gj                — experimental gJ (NaN where unobserved)
+            obs_minus_calc_gj     — obs_gj − calc_gj (NaN where obs_gj is absent)
+            calc_gj               — Cowan-code gJ (always present for Kurucz source)
+            has_obs_gj            — 0/1 mask (1 = observed)
+            lande_g_theoretical   — LS-coupling gJ from Landé formula
 
         Stores:
-            self.y_gj    — np.float32 (N,), target values; 0.0 where unobserved
-            self.gj_mask — np.float32 (N,), 1.0 where gJ is observed, else 0.0
-            self.calc_gj — np.float32 (N,) or None; Cowan baseline for 'residual'
-                           mode inverse transform; None in 'raw' mode
+            self.y_gj          — np.float32 (N,), target values; 0.0 where masked
+            self.gj_mask       — np.float32 (N,), 1.0 where supervised, 0.0 otherwise
+            self.calc_gj       — np.float32 (N,) or None; Cowan baseline ('residual')
+            self.gj_theoretical — np.float32 (N,) or None; LS-coupling gJ ('ratio')
         """
         gj_mode = self.config.training.get('gj_target_mode', 'raw')
+        self.calc_gj = None
+        self.gj_theoretical = None
 
         if gj_mode == 'residual':
             target_col = 'obs_minus_calc_gj'
@@ -1070,43 +1079,64 @@ class AtomicDataset(Dataset):
                     "gj_target_mode='residual' requires an 'obs_minus_calc_gj' column "
                     "in the rich feature file. Ensure preprocess_atomic.py produced it."
                 )
-        else:
+            self.y_gj = self.df.loc[self.indices, target_col].fillna(0.0).values.astype(np.float32)
+            target_valid = self.df.loc[self.indices, target_col].notna().values
+            if 'has_obs_gj' in self.df.columns:
+                has_obs = self.df.loc[self.indices, 'has_obs_gj'].values.astype(bool)
+            else:
+                has_obs = (~self.df.loc[self.indices, 'obs_gj'].isna()).values
+            self.gj_mask = (target_valid & has_obs).astype(np.float32)
+            if self.gj_mask.sum() == 0:
+                print("  ⚠ gj_target_mode='residual' yields NO supervised gJ rows for "
+                      "this source (no calc_gj baseline — e.g. NIST). "
+                      "Use gj_target_mode: 'raw' to predict obs_gj directly.")
+            if 'calc_gj' in self.df.columns:
+                self.calc_gj = self.df.loc[self.indices, 'calc_gj'].values.astype(np.float32)
+
+        elif gj_mode == 'ratio':
+            # target = lande_g_theoretical / obs_gj
+            for col in ('lande_g_theoretical', 'obs_gj'):
+                if col not in self.df.columns:
+                    raise ValueError(
+                        f"gj_target_mode='ratio' requires column '{col}' in the rich "
+                        f"feature file. Ensure preprocess_atomic.py produced it "
+                        f"(add_theoretical_lande_g: true for lande_g_theoretical)."
+                    )
+            obs = self.df.loc[self.indices, 'obs_gj']
+            theo = self.df.loc[self.indices, 'lande_g_theoretical']
+            # Supervised where obs_gj is observed, theoretical is defined,
+            # and obs_gj is not near zero (avoid degenerate ratio for J=0 levels).
+            valid = obs.notna() & theo.notna() & (obs.abs() > 1e-6)
+            if 'has_obs_gj' in self.df.columns:
+                has_obs = self.df.loc[self.indices, 'has_obs_gj'].values.astype(bool)
+                valid = valid & has_obs
+            ratio = np.zeros(len(self.indices), dtype=np.float32)
+            valid_arr = valid.values
+            ratio[valid_arr] = (theo[valid].values / obs[valid].values).astype(np.float32)
+            self.y_gj = ratio
+            self.gj_mask = valid_arr.astype(np.float32)
+            # Store theoretical gJ for inverse_transform_gj() to recover obs_gj scale
+            self.gj_theoretical = theo.fillna(0.0).values.astype(np.float32)
+            target_col = 'lande_g_theoretical / obs_gj'
+            if self.gj_mask.sum() == 0:
+                print("  ⚠ gj_target_mode='ratio' yields NO supervised gJ rows. "
+                      "Check that lande_g_theoretical and obs_gj are present and "
+                      "that obs_gj is non-zero for some observed levels.")
+
+        else:  # 'raw'
             target_col = 'obs_gj'
             if target_col not in self.df.columns:
                 raise ValueError(
                     "multitask_gj=True requires an 'obs_gj' column in the rich feature "
                     "file. Ensure preprocess_atomic.py produced it."
                 )
-
-        # Target values for current subset; NaN → 0.0 (mask excludes these rows from loss)
-        self.y_gj = self.df.loc[self.indices, target_col].fillna(0.0).values.astype(np.float32)
-
-        # Mask: a row is supervised only where the CHOSEN target is actually
-        # defined (not NaN). In 'raw' mode this equals has_obs_gj. In 'residual'
-        # mode it additionally requires calc_gj — so the NIST source, which has no
-        # Cowan calc_gj (obs_minus_calc_gj is all-NaN), correctly contributes NO
-        # gJ supervision instead of silently training the head toward 0.
-        target_valid = self.df.loc[self.indices, target_col].notna().values
-        if 'has_obs_gj' in self.df.columns:
-            has_obs = self.df.loc[self.indices, 'has_obs_gj'].values.astype(bool)
-        else:
-            # Fallback: derive from obs_gj NaN (source of truth for "observed")
-            has_obs = (~self.df.loc[self.indices, 'obs_gj'].isna()).values
-        self.gj_mask = (target_valid & has_obs).astype(np.float32)
-
-        # Warn loudly if residual-mode supervision collapsed to nothing — this is
-        # the expected outcome for NIST (no calc_gj); switch to gj_target_mode:'raw'.
-        if gj_mode == 'residual' and self.gj_mask.sum() == 0:
-            print("  ⚠ gj_target_mode='residual' yields NO supervised gJ rows for "
-                  "this source (no calc_gj baseline — e.g. NIST). "
-                  "Use gj_target_mode: 'raw' to predict obs_gj directly.")
-
-        # Residual mode: cache calc_gj for this subset so inverse_transform_gj()
-        # can add it back and return predictions in the original obs_gj scale.
-        if gj_mode == 'residual' and 'calc_gj' in self.df.columns:
-            self.calc_gj = self.df.loc[self.indices, 'calc_gj'].values.astype(np.float32)
-        else:
-            self.calc_gj = None
+            self.y_gj = self.df.loc[self.indices, target_col].fillna(0.0).values.astype(np.float32)
+            target_valid = self.df.loc[self.indices, target_col].notna().values
+            if 'has_obs_gj' in self.df.columns:
+                has_obs = self.df.loc[self.indices, 'has_obs_gj'].values.astype(bool)
+            else:
+                has_obs = (~self.df.loc[self.indices, 'obs_gj'].isna()).values
+            self.gj_mask = (target_valid & has_obs).astype(np.float32)
 
         n_observed = int(self.gj_mask.sum())
         n_total = len(self.gj_mask)
@@ -1306,44 +1336,61 @@ class AtomicDataset(Dataset):
         return self.E_ion - binding
 
     def inverse_transform_gj(self, y: np.ndarray,
-                              calc_gj: np.ndarray = None) -> np.ndarray:
+                              calc_gj: np.ndarray = None,
+                              gj_theoretical: np.ndarray = None) -> np.ndarray:
         """
         Recover obs_gj predictions from model output.
 
-        In 'raw' mode (gj_target_mode='raw'):
-            The model predicts obs_gj directly — no inversion needed (identity).
+        'raw':
+            Identity — the model predicts obs_gj directly.
 
-        In 'residual' mode (gj_target_mode='residual'):
-            The model predicts obs_minus_calc_gj = obs_gj − calc_gj, so
-            recovering obs_gj requires adding the Cowan baseline back:
-                obs_gj ≈ y_pred + calc_gj
+        'residual':
+            obs_gj ≈ y_pred + calc_gj
+            Pass calc_gj explicitly for a batch, or leave None to use the stored
+            full-subset self.calc_gj.
+
+        'ratio':
+            The model predicts lande_g_theoretical / obs_gj, so:
+                obs_gj ≈ lande_g_theoretical / ratio_pred
+            Pass gj_theoretical explicitly for a batch, or leave None to use the
+            stored full-subset self.gj_theoretical.
+            Ratio predictions near zero are clipped to ±1e-6 to avoid divergence;
+            this only matters for J=0 levels that should have been masked anyway.
 
         Args:
-            y:        Model gJ predictions, any shape (batch or full-subset array).
-            calc_gj:  Cowan-code baseline values, same shape as y.
-                      Required when gj_target_mode='residual'; ignored otherwise.
-                      If None in residual mode, self.calc_gj is used as a fallback
-                      (works when y covers the entire stored subset).
+            y:               Model gJ predictions (batch or full-subset array).
+            calc_gj:         Cowan baseline values; used in 'residual' mode.
+            gj_theoretical:  LS-coupling gJ values; used in 'ratio' mode.
 
         Returns:
             np.ndarray: obs_gj predictions in raw (dimensionless) units.
         """
         gj_mode = self.config.training.get('gj_target_mode', 'raw')
-        if gj_mode != 'residual':
-            return y
 
-        # Residual mode: add Cowan baseline back to recover the obs_gj scale
-        if calc_gj is not None:
-            return y + calc_gj
+        if gj_mode == 'residual':
+            baseline = calc_gj if calc_gj is not None else self.calc_gj
+            if baseline is None:
+                raise ValueError(
+                    "inverse_transform_gj: gj_target_mode='residual' but no calc_gj was "
+                    "provided and self.calc_gj is None. Pass calc_gj explicitly."
+                )
+            return np.asarray(y, dtype=float) + np.asarray(baseline, dtype=float)
 
-        # Fallback: use the stored subset array (only valid for full-subset evaluation)
-        if self.calc_gj is not None:
-            return y + self.calc_gj
+        if gj_mode == 'ratio':
+            theo = gj_theoretical if gj_theoretical is not None else self.gj_theoretical
+            if theo is None:
+                raise ValueError(
+                    "inverse_transform_gj: gj_target_mode='ratio' but no gj_theoretical "
+                    "was provided and self.gj_theoretical is None. Pass gj_theoretical explicitly."
+                )
+            y_arr = np.asarray(y, dtype=float)
+            theo_arr = np.asarray(theo, dtype=float)
+            # Clip near-zero ratios to prevent divergence (J=0 levels are masked anyway)
+            safe = np.where(np.abs(y_arr) > 1e-6, y_arr, np.sign(y_arr + 1e-30) * 1e-6)
+            return theo_arr / safe
 
-        raise ValueError(
-            "inverse_transform_gj: gj_target_mode='residual' but no calc_gj was "
-            "provided and self.calc_gj is None. Pass calc_gj explicitly."
-        )
+        # 'raw': identity
+        return y
 
     def validate_term_symbol(self):
         """
