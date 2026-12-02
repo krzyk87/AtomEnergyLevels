@@ -1,0 +1,961 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>K — ML Experiment Results</title>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.js"></script>
+<style>
+@import url('https://fonts.googleapis.com/css2?family=DM+Mono:wght@400;500&family=DM+Sans:wght@300;400;500;600&display=swap');
+:root {
+  --bg:#f7f6f2;--surface:#fff;--border:#e2e0da;--text:#1a1917;--muted:#6b6860;
+  --accent:#1a4a8a;--accent-bg:#e8f0fc;
+  --green:#1a6b3a;--green-bg:#e6f5ec;
+  --amber:#7a4a00;--amber-bg:#fef3e0;
+  --red:#8a1a1a;--red-bg:#fce8e8;
+  --mono:'DM Mono',monospace;--sans:'DM Sans',sans-serif;
+}
+*{box-sizing:border-box;margin:0;padding:0}
+body{font-family:var(--sans);background:var(--bg);color:var(--text);font-size:15px;line-height:1.6}
+.page{max-width:1120px;margin:0 auto;padding:48px 32px 80px}
+header{margin-bottom:44px;border-bottom:1px solid var(--border);padding-bottom:28px}
+.eyebrow{font-family:var(--mono);font-size:11px;letter-spacing:.12em;text-transform:uppercase;color:var(--muted);margin-bottom:10px}
+h1{font-size:30px;font-weight:600;letter-spacing:-.02em;line-height:1.2;margin-bottom:6px}
+.subtitle{color:var(--muted);font-weight:300}
+.meta{margin-top:14px;display:flex;gap:20px;flex-wrap:wrap}
+.meta-item{font-family:var(--mono);font-size:12px;color:var(--muted)}
+.meta-item span{color:var(--text);font-weight:500}
+.section{margin-bottom:48px}
+.section-title{
+  font-family:var(--mono);font-size:11px;letter-spacing:.1em;text-transform:uppercase;
+  color:var(--muted);margin-bottom:14px;display:flex;align-items:center;gap:10px
+}
+.section-title::after{content:'';flex:1;height:1px;background:var(--border)}
+.kpi-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(175px,1fr));gap:12px;margin-bottom:20px}
+.kpi{background:var(--surface);border:1px solid var(--border);border-radius:8px;padding:16px 18px}
+.kpi.best{border-color:#1a6b3a;background:var(--green-bg)}
+.kpi.warn{border-color:#c47a00;background:var(--amber-bg)}
+.kpi-label{font-size:11px;font-family:var(--mono);text-transform:uppercase;letter-spacing:.07em;color:var(--muted);margin-bottom:3px}
+.kpi-value{font-size:24px;font-weight:600;letter-spacing:-.02em}
+.kpi.best .kpi-value{color:var(--green)}
+.kpi.warn .kpi-value{color:var(--amber)}
+.kpi-sub{font-size:12px;color:var(--muted);margin-top:2px}
+.card{background:var(--surface);border:1px solid var(--border);border-radius:10px;padding:22px;margin-bottom:14px}
+.card-title{font-size:13px;font-weight:600;margin-bottom:3px}
+.card-sub{font-size:12px;color:var(--muted);margin-bottom:16px}
+.charts-2{display:grid;grid-template-columns:1fr 1fr;gap:14px}
+@media(max-width:680px){.charts-2{grid-template-columns:1fr}}
+.chart-wrap{position:relative}
+.insight{background:var(--accent-bg);border-left:3px solid var(--accent);border-radius:0 6px 6px 0;padding:12px 16px;font-size:13px;margin:14px 0;color:#1a3060;line-height:1.65}
+.insight.amber{background:var(--amber-bg);border-color:#c47a00;color:var(--amber)}
+table{width:100%;border-collapse:collapse;font-size:13px}
+thead th{font-family:var(--mono);font-size:11px;text-transform:uppercase;letter-spacing:.07em;color:var(--muted);padding:7px 10px;text-align:left;border-bottom:1px solid var(--border)}
+tbody td{padding:8px 10px;border-bottom:1px solid #f0ede7}
+tbody tr:last-child td{border-bottom:none}
+tbody tr:hover td{background:#faf9f6}
+.best-row td{background:var(--green-bg)!important;font-weight:500}
+.tag{display:inline-block;font-family:var(--mono);font-size:11px;padding:2px 7px;border-radius:4px;border:1px solid var(--border);background:var(--bg)}
+.tag.binded{background:var(--accent-bg);border-color:#b0c8f0;color:var(--accent)}
+.tag.log{background:#f0e8f8;border-color:#d0b0e8;color:#5a2080}
+.tag.raw{background:#f5f0e8;border-color:#d8d0c0;color:#5a4a30}
+.tag.inv{background:var(--red-bg);border-color:#f0b0b0;color:var(--red)}
+.num{font-family:var(--mono)}
+.dim{color:var(--muted);font-size:12px}
+.good{color:var(--green)}.mid{color:var(--amber)}.bad{color:var(--red)}
+.legend{display:flex;gap:14px;flex-wrap:wrap;font-size:11px;color:var(--muted);margin-top:10px;font-family:var(--mono)}
+.legend-item{display:flex;align-items:center;gap:5px}
+.legend-swatch{width:10px;height:10px;border-radius:2px}
+footer{border-top:1px solid var(--border);padding-top:20px;font-size:12px;color:var(--muted);font-family:var(--mono)}
+</style>
+</head>
+<body>
+<div class="page">
+
+<header>
+  <div class="eyebrow">Neural Network · Atomic Spectroscopy · K I (Z=19)</div>
+  <h1>K I Energy Level Prediction — Results</h1>
+  <div class="subtitle">MLP trained on NIST ASD data · 64 configurations · 60/20/20 split</div>
+  <div class="meta">
+    <div class="meta-item">Architecture <span>128-64-32</span></div>
+    <div class="meta-item">Optimizer <span>Adam, lr=0.0005, wd=0.0001</span></div>
+    <div class="meta-item">Experiments <span>64 runs</span></div>
+  </div>
+</header>
+
+<!-- KPIs -->
+<div class="section">
+  <div class="section-title">Best achieved results</div>
+  <div class="kpi-grid">
+    <div class="kpi best">
+      <div class="kpi-label">Best test MAE</div>
+      <div class="kpi-value">398.7 cm⁻¹</div>
+      <div class="kpi-sub">binded + energy bins, 5 features</div>
+    </div>
+    <div class="kpi best">
+      <div class="kpi-label">Median abs error</div>
+      <div class="kpi-value">14.02 cm⁻¹</div>
+      <div class="kpi-sub">same run</div>
+    </div>
+    <div class="kpi best">
+      <div class="kpi-label">Best R²</div>
+      <div class="kpi-value">0.9245</div>
+      <div class="kpi-sub">same run</div>
+    </div>
+    <div class="kpi warn">
+      <div class="kpi-label">Max single error</div>
+      <div class="kpi-value">6076.2 cm⁻¹</div>
+      <div class="kpi-sub">worst test sample</div>
+    </div>
+  </div>
+</div>
+
+<!-- Target × weighting charts -->
+<div class="section">
+  <div class="section-title">Test MAE by target and weighting strategy</div>
+  <div class="charts-2">
+    <div class="card">
+      <div class="card-title">MAE — all runs</div>
+      <div class="card-sub">grouped by target variable</div>
+      <div class="chart-wrap" style="height:220px">
+        <canvas id="maeChart" role="img" aria-label="Grouped bar chart of test MAE by target and weighting strategy">Test MAE by experiment configuration.</canvas>
+      </div>
+      <div class="legend" id="weightLegend"></div>
+    </div>
+    <div class="card">
+      <div class="card-title">Median absolute error — all runs</div>
+      <div class="card-sub">reflects typical (not outlier-driven) accuracy</div>
+      <div class="chart-wrap" style="height:220px">
+        <canvas id="medChart" role="img" aria-label="Grouped bar chart of median absolute error">Median absolute error by experiment configuration.</canvas>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- ev effect -->
+<div class="section">
+  <div class="section-title">Effect of valence electron encoding depth</div>
+  <div class="card">
+    <div class="card-title">Mean test MAE vs max_valence_electrons</div>
+    <div class="card-sub">averaged over weighting strategies per target</div>
+    <div class="chart-wrap" style="height:200px">
+      <canvas id="evChart" role="img" aria-label="Line chart showing test MAE vs max valence electrons for each target type">MAE trend with increasing valence electron encoding depth.</canvas>
+    </div>
+  </div>
+</div>
+
+<!-- Full table -->
+<div class="section">
+  <div class="section-title">All experiments</div>
+  <div class="card" style="padding:0;overflow:hidden">
+    <table>
+      <thead>
+        <tr>
+          <th>Target</th><th>Weight</th><th>Features</th>
+          <th>Test MAE</th><th>Median AE</th><th>R²</th><th>Max err</th><th>Tag</th>
+        </tr>
+      </thead>
+      <tbody>
+        
+        <tr>
+          <td><span class="tag binded">binded</span></td>
+          <td class="dim">distance</td>
+          <td class="num">5</td>
+          <td class="num good">461.0</td>
+          <td class="num">14.23</td>
+          <td class="num">0.8916</td>
+          <td class="num">7556.7</td>
+          <td class="dim" style="font-size:11px">binded_distance</td>
+        </tr>
+
+        <tr class="best-row">
+          <td><span class="tag binded">binded</span></td>
+          <td class="dim">energy bins</td>
+          <td class="num">5</td>
+          <td class="num good">398.7</td>
+          <td class="num">14.02</td>
+          <td class="num">0.9245</td>
+          <td class="num">6076.2</td>
+          <td class="dim" style="font-size:11px">binded_bins</td>
+        </tr>
+
+        <tr>
+          <td><span class="tag binded">binded</span></td>
+          <td class="dim">KDE</td>
+          <td class="num">5</td>
+          <td class="num good">481.1</td>
+          <td class="num">7.70</td>
+          <td class="num">0.8725</td>
+          <td class="num">7568.4</td>
+          <td class="dim" style="font-size:11px">binded_kde</td>
+        </tr>
+
+        <tr>
+          <td><span class="tag binded">binded</span></td>
+          <td class="dim">no weights</td>
+          <td class="num">5</td>
+          <td class="num good">475.7</td>
+          <td class="num">6.26</td>
+          <td class="num">0.8837</td>
+          <td class="num">7511.5</td>
+          <td class="dim" style="font-size:11px">binded_no-weights</td>
+        </tr>
+
+        <tr>
+          <td><span class="tag binded">binded</span></td>
+          <td class="dim">distance</td>
+          <td class="num">9</td>
+          <td class="num good">610.4</td>
+          <td class="num">10.14</td>
+          <td class="num">0.8332</td>
+          <td class="num">8647.9</td>
+          <td class="dim" style="font-size:11px">binded_no-weights</td>
+        </tr>
+
+        <tr>
+          <td><span class="tag binded">binded</span></td>
+          <td class="dim">distance</td>
+          <td class="num">9</td>
+          <td class="num good">613.7</td>
+          <td class="num">8.16</td>
+          <td class="num">0.8261</td>
+          <td class="num">8969.7</td>
+          <td class="dim" style="font-size:11px">binded_distance</td>
+        </tr>
+
+        <tr>
+          <td><span class="tag binded">binded</span></td>
+          <td class="dim">energy bins</td>
+          <td class="num">9</td>
+          <td class="num good">616.2</td>
+          <td class="num">13.38</td>
+          <td class="num">0.8115</td>
+          <td class="num">9283.1</td>
+          <td class="dim" style="font-size:11px">binded_bins</td>
+        </tr>
+
+        <tr>
+          <td><span class="tag binded">binded</span></td>
+          <td class="dim">KDE</td>
+          <td class="num">9</td>
+          <td class="num good">636.1</td>
+          <td class="num">9.17</td>
+          <td class="num">0.8143</td>
+          <td class="num">9157.9</td>
+          <td class="dim" style="font-size:11px">binded_kde</td>
+        </tr>
+
+        <tr>
+          <td><span class="tag binded">binded</span></td>
+          <td class="dim">distance</td>
+          <td class="num">13</td>
+          <td class="num good">426.8</td>
+          <td class="num">6.75</td>
+          <td class="num">0.9078</td>
+          <td class="num">7087.7</td>
+          <td class="dim" style="font-size:11px">binded_distance</td>
+        </tr>
+
+        <tr>
+          <td><span class="tag binded">binded</span></td>
+          <td class="dim">energy bins</td>
+          <td class="num">13</td>
+          <td class="num good">507.0</td>
+          <td class="num">9.05</td>
+          <td class="num">0.8740</td>
+          <td class="num">7642.7</td>
+          <td class="dim" style="font-size:11px">binded_no-weights</td>
+        </tr>
+
+        <tr>
+          <td><span class="tag binded">binded</span></td>
+          <td class="dim">energy bins</td>
+          <td class="num">13</td>
+          <td class="num good">572.2</td>
+          <td class="num">15.02</td>
+          <td class="num">0.8328</td>
+          <td class="num">8928.4</td>
+          <td class="dim" style="font-size:11px">binded_bins</td>
+        </tr>
+
+        <tr>
+          <td><span class="tag binded">binded</span></td>
+          <td class="dim">KDE</td>
+          <td class="num">13</td>
+          <td class="num good">654.1</td>
+          <td class="num">32.17</td>
+          <td class="num">0.8088</td>
+          <td class="num">9235.8</td>
+          <td class="dim" style="font-size:11px">binded_kde</td>
+        </tr>
+
+        <tr>
+          <td><span class="tag binded">binded</span></td>
+          <td class="dim">distance</td>
+          <td class="num">23</td>
+          <td class="num good">443.0</td>
+          <td class="num">9.84</td>
+          <td class="num">0.9183</td>
+          <td class="num">5969.5</td>
+          <td class="dim" style="font-size:11px">binded_distance</td>
+        </tr>
+
+        <tr>
+          <td><span class="tag binded">binded</span></td>
+          <td class="dim">energy bins</td>
+          <td class="num">23</td>
+          <td class="num good">450.4</td>
+          <td class="num">10.66</td>
+          <td class="num">0.8976</td>
+          <td class="num">6965.6</td>
+          <td class="dim" style="font-size:11px">binded_no-weights</td>
+        </tr>
+
+        <tr>
+          <td><span class="tag binded">binded</span></td>
+          <td class="dim">energy bins</td>
+          <td class="num">23</td>
+          <td class="num good">504.8</td>
+          <td class="num">9.03</td>
+          <td class="num">0.8663</td>
+          <td class="num">8068.0</td>
+          <td class="dim" style="font-size:11px">binded_bins</td>
+        </tr>
+
+        <tr>
+          <td><span class="tag binded">binded</span></td>
+          <td class="dim">KDE</td>
+          <td class="num">23</td>
+          <td class="num good">496.1</td>
+          <td class="num">17.03</td>
+          <td class="num">0.8831</td>
+          <td class="num">7614.0</td>
+          <td class="dim" style="font-size:11px">binded_kde</td>
+        </tr>
+
+        <tr>
+          <td><span class="tag inv">inv-binded</span></td>
+          <td class="dim">distance</td>
+          <td class="num">5</td>
+          <td class="num good">1319.3</td>
+          <td class="num">1.66</td>
+          <td class="num">-0.0391</td>
+          <td class="num">26289.2</td>
+          <td class="dim" style="font-size:11px">inv-binded_distance</td>
+        </tr>
+
+        <tr>
+          <td><span class="tag inv">inv-binded</span></td>
+          <td class="dim">energy bins</td>
+          <td class="num">5</td>
+          <td class="num good">742.1</td>
+          <td class="num">3.66</td>
+          <td class="num">0.6716</td>
+          <td class="num">16132.0</td>
+          <td class="dim" style="font-size:11px">inv-binded_bins</td>
+        </tr>
+
+        <tr>
+          <td><span class="tag inv">inv-binded</span></td>
+          <td class="dim">KDE</td>
+          <td class="num">5</td>
+          <td class="num good">655.9</td>
+          <td class="num">1.95</td>
+          <td class="num">0.7317</td>
+          <td class="num">14731.2</td>
+          <td class="dim" style="font-size:11px">inv-binded_kde</td>
+        </tr>
+
+        <tr>
+          <td><span class="tag inv">inv-binded</span></td>
+          <td class="dim">no weights</td>
+          <td class="num">5</td>
+          <td class="num good">912.5</td>
+          <td class="num">2.33</td>
+          <td class="num">0.6408</td>
+          <td class="num">15486.1</td>
+          <td class="dim" style="font-size:11px">inv-binded_no-weights</td>
+        </tr>
+
+        <tr>
+          <td><span class="tag inv">inv-binded</span></td>
+          <td class="dim">distance</td>
+          <td class="num">9</td>
+          <td class="num good">1090.6</td>
+          <td class="num">1.73</td>
+          <td class="num">0.4590</td>
+          <td class="num">16973.5</td>
+          <td class="dim" style="font-size:11px">inv-binded_no-weights</td>
+        </tr>
+
+        <tr>
+          <td><span class="tag inv">inv-binded</span></td>
+          <td class="dim">distance</td>
+          <td class="num">9</td>
+          <td class="num good">1043.6</td>
+          <td class="num">2.04</td>
+          <td class="num">0.4573</td>
+          <td class="num">16135.5</td>
+          <td class="dim" style="font-size:11px">inv-binded_distance</td>
+        </tr>
+
+        <tr>
+          <td><span class="tag inv">inv-binded</span></td>
+          <td class="dim">energy bins</td>
+          <td class="num">9</td>
+          <td class="num good">899.8</td>
+          <td class="num">5.14</td>
+          <td class="num">0.6048</td>
+          <td class="num">14576.6</td>
+          <td class="dim" style="font-size:11px">inv-binded_bins</td>
+        </tr>
+
+        <tr>
+          <td><span class="tag inv">inv-binded</span></td>
+          <td class="dim">KDE</td>
+          <td class="num">9</td>
+          <td class="num good">879.5</td>
+          <td class="num">1.53</td>
+          <td class="num">0.5690</td>
+          <td class="num">15744.8</td>
+          <td class="dim" style="font-size:11px">inv-binded_kde</td>
+        </tr>
+
+        <tr>
+          <td><span class="tag inv">inv-binded</span></td>
+          <td class="dim">distance</td>
+          <td class="num">13</td>
+          <td class="num good">1339.4</td>
+          <td class="num">2.02</td>
+          <td class="num">-0.1932</td>
+          <td class="num">31276.0</td>
+          <td class="dim" style="font-size:11px">inv-binded_distance</td>
+        </tr>
+
+        <tr>
+          <td><span class="tag inv">inv-binded</span></td>
+          <td class="dim">energy bins</td>
+          <td class="num">13</td>
+          <td class="num good">443.8</td>
+          <td class="num">1.00</td>
+          <td class="num">0.8764</td>
+          <td class="num">10148.8</td>
+          <td class="dim" style="font-size:11px">inv-binded_no-weights</td>
+        </tr>
+
+        <tr>
+          <td><span class="tag inv">inv-binded</span></td>
+          <td class="dim">energy bins</td>
+          <td class="num">13</td>
+          <td class="num good">789.9</td>
+          <td class="num">2.48</td>
+          <td class="num">0.7316</td>
+          <td class="num">12560.8</td>
+          <td class="dim" style="font-size:11px">inv-binded_bins</td>
+        </tr>
+
+        <tr>
+          <td><span class="tag inv">inv-binded</span></td>
+          <td class="dim">KDE</td>
+          <td class="num">13</td>
+          <td class="num good">462.1</td>
+          <td class="num">2.11</td>
+          <td class="num">0.8709</td>
+          <td class="num">10270.4</td>
+          <td class="dim" style="font-size:11px">inv-binded_kde</td>
+        </tr>
+
+        <tr>
+          <td><span class="tag inv">inv-binded</span></td>
+          <td class="dim">distance</td>
+          <td class="num">23</td>
+          <td class="num bad">93152.6</td>
+          <td class="num">1.99</td>
+          <td class="num">-10405.4678</td>
+          <td class="num">3040137.0</td>
+          <td class="dim" style="font-size:11px">inv-binded_distance</td>
+        </tr>
+
+        <tr>
+          <td><span class="tag inv">inv-binded</span></td>
+          <td class="dim">energy bins</td>
+          <td class="num">23</td>
+          <td class="num good">2695.8</td>
+          <td class="num">1.32</td>
+          <td class="num">-5.6788</td>
+          <td class="num">76351.9</td>
+          <td class="dim" style="font-size:11px">inv-binded_no-weights</td>
+        </tr>
+
+        <tr>
+          <td><span class="tag inv">inv-binded</span></td>
+          <td class="dim">energy bins</td>
+          <td class="num">23</td>
+          <td class="num good">665.8</td>
+          <td class="num">1.41</td>
+          <td class="num">0.7470</td>
+          <td class="num">13334.3</td>
+          <td class="dim" style="font-size:11px">inv-binded_bins</td>
+        </tr>
+
+        <tr>
+          <td><span class="tag inv">inv-binded</span></td>
+          <td class="dim">KDE</td>
+          <td class="num">23</td>
+          <td class="num good">540.8</td>
+          <td class="num">1.28</td>
+          <td class="num">0.8014</td>
+          <td class="num">12647.1</td>
+          <td class="dim" style="font-size:11px">inv-binded_kde</td>
+        </tr>
+
+        <tr>
+          <td><span class="tag log">log-binded</span></td>
+          <td class="dim">distance</td>
+          <td class="num">5</td>
+          <td class="num good">591.9</td>
+          <td class="num">20.59</td>
+          <td class="num">0.8288</td>
+          <td class="num">8724.8</td>
+          <td class="dim" style="font-size:11px">log-binded_distance</td>
+        </tr>
+
+        <tr>
+          <td><span class="tag log">log-binded</span></td>
+          <td class="dim">energy bins</td>
+          <td class="num">5</td>
+          <td class="num good">563.1</td>
+          <td class="num">13.62</td>
+          <td class="num">0.8257</td>
+          <td class="num">9083.9</td>
+          <td class="dim" style="font-size:11px">log-binded_bins</td>
+        </tr>
+
+        <tr>
+          <td><span class="tag log">log-binded</span></td>
+          <td class="dim">KDE</td>
+          <td class="num">5</td>
+          <td class="num good">636.3</td>
+          <td class="num">20.00</td>
+          <td class="num">0.8219</td>
+          <td class="num">8940.5</td>
+          <td class="dim" style="font-size:11px">log-binded_kde</td>
+        </tr>
+
+        <tr>
+          <td><span class="tag log">log-binded</span></td>
+          <td class="dim">no weights</td>
+          <td class="num">5</td>
+          <td class="num good">558.0</td>
+          <td class="num">17.31</td>
+          <td class="num">0.8371</td>
+          <td class="num">8779.4</td>
+          <td class="dim" style="font-size:11px">log-binded_no-weights</td>
+        </tr>
+
+        <tr>
+          <td><span class="tag log">log-binded</span></td>
+          <td class="dim">distance</td>
+          <td class="num">9</td>
+          <td class="num good">681.1</td>
+          <td class="num">13.50</td>
+          <td class="num">0.8362</td>
+          <td class="num">8238.5</td>
+          <td class="dim" style="font-size:11px">log-binded_no-weights</td>
+        </tr>
+
+        <tr>
+          <td><span class="tag log">log-binded</span></td>
+          <td class="dim">distance</td>
+          <td class="num">9</td>
+          <td class="num good">685.8</td>
+          <td class="num">15.72</td>
+          <td class="num">0.8102</td>
+          <td class="num">8997.8</td>
+          <td class="dim" style="font-size:11px">log-binded_distance</td>
+        </tr>
+
+        <tr>
+          <td><span class="tag log">log-binded</span></td>
+          <td class="dim">energy bins</td>
+          <td class="num">9</td>
+          <td class="num good">656.4</td>
+          <td class="num">18.09</td>
+          <td class="num">0.8319</td>
+          <td class="num">8447.6</td>
+          <td class="dim" style="font-size:11px">log-binded_bins</td>
+        </tr>
+
+        <tr>
+          <td><span class="tag log">log-binded</span></td>
+          <td class="dim">KDE</td>
+          <td class="num">9</td>
+          <td class="num good">708.4</td>
+          <td class="num">17.95</td>
+          <td class="num">0.8216</td>
+          <td class="num">8527.6</td>
+          <td class="dim" style="font-size:11px">log-binded_kde</td>
+        </tr>
+
+        <tr>
+          <td><span class="tag log">log-binded</span></td>
+          <td class="dim">distance</td>
+          <td class="num">13</td>
+          <td class="num good">606.2</td>
+          <td class="num">9.61</td>
+          <td class="num">0.8340</td>
+          <td class="num">8744.3</td>
+          <td class="dim" style="font-size:11px">log-binded_distance</td>
+        </tr>
+
+        <tr>
+          <td><span class="tag log">log-binded</span></td>
+          <td class="dim">energy bins</td>
+          <td class="num">13</td>
+          <td class="num good">553.7</td>
+          <td class="num">5.84</td>
+          <td class="num">0.8479</td>
+          <td class="num">8203.2</td>
+          <td class="dim" style="font-size:11px">log-binded_no-weights</td>
+        </tr>
+
+        <tr>
+          <td><span class="tag log">log-binded</span></td>
+          <td class="dim">energy bins</td>
+          <td class="num">13</td>
+          <td class="num good">552.8</td>
+          <td class="num">8.36</td>
+          <td class="num">0.8471</td>
+          <td class="num">8234.6</td>
+          <td class="dim" style="font-size:11px">log-binded_bins</td>
+        </tr>
+
+        <tr>
+          <td><span class="tag log">log-binded</span></td>
+          <td class="dim">KDE</td>
+          <td class="num">13</td>
+          <td class="num good">588.2</td>
+          <td class="num">14.80</td>
+          <td class="num">0.8275</td>
+          <td class="num">8760.9</td>
+          <td class="dim" style="font-size:11px">log-binded_kde</td>
+        </tr>
+
+        <tr>
+          <td><span class="tag log">log-binded</span></td>
+          <td class="dim">distance</td>
+          <td class="num">23</td>
+          <td class="num good">544.1</td>
+          <td class="num">5.60</td>
+          <td class="num">0.8404</td>
+          <td class="num">8544.5</td>
+          <td class="dim" style="font-size:11px">log-binded_distance</td>
+        </tr>
+
+        <tr>
+          <td><span class="tag log">log-binded</span></td>
+          <td class="dim">energy bins</td>
+          <td class="num">23</td>
+          <td class="num good">528.8</td>
+          <td class="num">8.43</td>
+          <td class="num">0.8530</td>
+          <td class="num">8164.2</td>
+          <td class="dim" style="font-size:11px">log-binded_no-weights</td>
+        </tr>
+
+        <tr>
+          <td><span class="tag log">log-binded</span></td>
+          <td class="dim">energy bins</td>
+          <td class="num">23</td>
+          <td class="num good">547.2</td>
+          <td class="num">7.15</td>
+          <td class="num">0.8410</td>
+          <td class="num">8554.6</td>
+          <td class="dim" style="font-size:11px">log-binded_bins</td>
+        </tr>
+
+        <tr>
+          <td><span class="tag log">log-binded</span></td>
+          <td class="dim">KDE</td>
+          <td class="num">23</td>
+          <td class="num good">543.6</td>
+          <td class="num">11.05</td>
+          <td class="num">0.8378</td>
+          <td class="num">8569.6</td>
+          <td class="dim" style="font-size:11px">log-binded_kde</td>
+        </tr>
+
+        <tr>
+          <td><span class="tag raw">raw</span></td>
+          <td class="dim">distance</td>
+          <td class="num">5</td>
+          <td class="num good">533.6</td>
+          <td class="num">22.69</td>
+          <td class="num">0.9058</td>
+          <td class="num">6036.0</td>
+          <td class="dim" style="font-size:11px">raw_distance</td>
+        </tr>
+
+        <tr>
+          <td><span class="tag raw">raw</span></td>
+          <td class="dim">energy bins</td>
+          <td class="num">5</td>
+          <td class="num good">644.3</td>
+          <td class="num">22.68</td>
+          <td class="num">0.8529</td>
+          <td class="num">7863.1</td>
+          <td class="dim" style="font-size:11px">raw_bins</td>
+        </tr>
+
+        <tr>
+          <td><span class="tag raw">raw</span></td>
+          <td class="dim">KDE</td>
+          <td class="num">5</td>
+          <td class="num good">590.2</td>
+          <td class="num">23.56</td>
+          <td class="num">0.8847</td>
+          <td class="num">7195.5</td>
+          <td class="dim" style="font-size:11px">raw_kde</td>
+        </tr>
+
+        <tr>
+          <td><span class="tag raw">raw</span></td>
+          <td class="dim">no weights</td>
+          <td class="num">5</td>
+          <td class="num good">604.9</td>
+          <td class="num">13.67</td>
+          <td class="num">0.8732</td>
+          <td class="num">7469.9</td>
+          <td class="dim" style="font-size:11px">raw_no-weights</td>
+        </tr>
+
+        <tr>
+          <td><span class="tag raw">raw</span></td>
+          <td class="dim">distance</td>
+          <td class="num">9</td>
+          <td class="num good">663.1</td>
+          <td class="num">14.01</td>
+          <td class="num">0.8309</td>
+          <td class="num">8558.4</td>
+          <td class="dim" style="font-size:11px">raw_no-weights</td>
+        </tr>
+
+        <tr>
+          <td><span class="tag raw">raw</span></td>
+          <td class="dim">distance</td>
+          <td class="num">9</td>
+          <td class="num good">595.2</td>
+          <td class="num">20.08</td>
+          <td class="num">0.8428</td>
+          <td class="num">8618.9</td>
+          <td class="dim" style="font-size:11px">raw_distance</td>
+        </tr>
+
+        <tr>
+          <td><span class="tag raw">raw</span></td>
+          <td class="dim">energy bins</td>
+          <td class="num">9</td>
+          <td class="num good">560.0</td>
+          <td class="num">19.70</td>
+          <td class="num">0.8457</td>
+          <td class="num">8649.3</td>
+          <td class="dim" style="font-size:11px">raw_bins</td>
+        </tr>
+
+        <tr>
+          <td><span class="tag raw">raw</span></td>
+          <td class="dim">KDE</td>
+          <td class="num">9</td>
+          <td class="num good">523.4</td>
+          <td class="num">14.12</td>
+          <td class="num">0.8651</td>
+          <td class="num">8109.9</td>
+          <td class="dim" style="font-size:11px">raw_kde</td>
+        </tr>
+
+        <tr>
+          <td><span class="tag raw">raw</span></td>
+          <td class="dim">distance</td>
+          <td class="num">13</td>
+          <td class="num good">677.5</td>
+          <td class="num">23.82</td>
+          <td class="num">0.8038</td>
+          <td class="num">9352.5</td>
+          <td class="dim" style="font-size:11px">raw_distance</td>
+        </tr>
+
+        <tr>
+          <td><span class="tag raw">raw</span></td>
+          <td class="dim">energy bins</td>
+          <td class="num">13</td>
+          <td class="num good">485.6</td>
+          <td class="num">10.93</td>
+          <td class="num">0.9079</td>
+          <td class="num">6700.9</td>
+          <td class="dim" style="font-size:11px">raw_no-weights</td>
+        </tr>
+
+        <tr>
+          <td><span class="tag raw">raw</span></td>
+          <td class="dim">energy bins</td>
+          <td class="num">13</td>
+          <td class="num good">488.1</td>
+          <td class="num">38.36</td>
+          <td class="num">0.8997</td>
+          <td class="num">6885.9</td>
+          <td class="dim" style="font-size:11px">raw_bins</td>
+        </tr>
+
+        <tr>
+          <td><span class="tag raw">raw</span></td>
+          <td class="dim">KDE</td>
+          <td class="num">13</td>
+          <td class="num good">1019.4</td>
+          <td class="num">20.34</td>
+          <td class="num">0.4704</td>
+          <td class="num">15443.9</td>
+          <td class="dim" style="font-size:11px">raw_kde</td>
+        </tr>
+
+        <tr>
+          <td><span class="tag raw">raw</span></td>
+          <td class="dim">distance</td>
+          <td class="num">23</td>
+          <td class="num good">991.9</td>
+          <td class="num">35.64</td>
+          <td class="num">0.5190</td>
+          <td class="num">15232.0</td>
+          <td class="dim" style="font-size:11px">raw_distance</td>
+        </tr>
+
+        <tr>
+          <td><span class="tag raw">raw</span></td>
+          <td class="dim">energy bins</td>
+          <td class="num">23</td>
+          <td class="num good">904.7</td>
+          <td class="num">15.76</td>
+          <td class="num">0.5793</td>
+          <td class="num">13726.4</td>
+          <td class="dim" style="font-size:11px">raw_no-weights</td>
+        </tr>
+
+        <tr>
+          <td><span class="tag raw">raw</span></td>
+          <td class="dim">energy bins</td>
+          <td class="num">23</td>
+          <td class="num good">997.7</td>
+          <td class="num">26.74</td>
+          <td class="num">0.4903</td>
+          <td class="num">15593.0</td>
+          <td class="dim" style="font-size:11px">raw_bins</td>
+        </tr>
+
+        <tr>
+          <td><span class="tag raw">raw</span></td>
+          <td class="dim">KDE</td>
+          <td class="num">23</td>
+          <td class="num good">1017.8</td>
+          <td class="num">70.15</td>
+          <td class="num">0.5146</td>
+          <td class="num">15049.9</td>
+          <td class="dim" style="font-size:11px">raw_kde</td>
+        </tr>
+      </tbody>
+    </table>
+  </div>
+</div>
+
+<footer>
+  K I · NIST ASD · 64 experiments logged · report auto-generated by generate_report.py
+</footer>
+</div>
+
+<script>
+const DATA_MAE  = [{"target": "raw", "weight": "no-weights", "value": 604.89}, {"target": "raw", "weight": "energy_bins", "value": 644.3}, {"target": "raw", "weight": "distance_to_ground", "value": 533.55}, {"target": "raw", "weight": "kde", "value": 590.21}, {"target": "binded", "weight": "no-weights", "value": 475.72}, {"target": "binded", "weight": "energy_bins", "value": 398.7}, {"target": "binded", "weight": "distance_to_ground", "value": 460.99}, {"target": "binded", "weight": "kde", "value": 481.1}, {"target": "inv-binded", "weight": "no-weights", "value": 912.45}, {"target": "inv-binded", "weight": "energy_bins", "value": 742.11}, {"target": "inv-binded", "weight": "distance_to_ground", "value": 1319.29}, {"target": "inv-binded", "weight": "kde", "value": 655.95}, {"target": "log-binded", "weight": "no-weights", "value": 557.99}, {"target": "log-binded", "weight": "energy_bins", "value": 563.11}, {"target": "log-binded", "weight": "distance_to_ground", "value": 591.89}, {"target": "log-binded", "weight": "kde", "value": 636.31}, {"target": "raw", "weight": "distance_to_ground", "value": 663.06}, {"target": "raw", "weight": "energy_bins", "value": 559.99}, {"target": "raw", "weight": "distance_to_ground", "value": 595.18}, {"target": "raw", "weight": "kde", "value": 523.39}, {"target": "binded", "weight": "distance_to_ground", "value": 610.44}, {"target": "binded", "weight": "energy_bins", "value": 616.24}, {"target": "binded", "weight": "distance_to_ground", "value": 613.71}, {"target": "binded", "weight": "kde", "value": 636.08}, {"target": "inv-binded", "weight": "distance_to_ground", "value": 1090.57}, {"target": "inv-binded", "weight": "energy_bins", "value": 899.84}, {"target": "inv-binded", "weight": "distance_to_ground", "value": 1043.55}, {"target": "inv-binded", "weight": "kde", "value": 879.48}, {"target": "log-binded", "weight": "distance_to_ground", "value": 681.14}, {"target": "log-binded", "weight": "energy_bins", "value": 656.44}, {"target": "log-binded", "weight": "distance_to_ground", "value": 685.84}, {"target": "log-binded", "weight": "kde", "value": 708.38}, {"target": "raw", "weight": "energy_bins", "value": 485.57}, {"target": "raw", "weight": "energy_bins", "value": 488.14}, {"target": "raw", "weight": "distance_to_ground", "value": 677.53}, {"target": "raw", "weight": "kde", "value": 1019.44}, {"target": "binded", "weight": "energy_bins", "value": 507.04}, {"target": "binded", "weight": "energy_bins", "value": 572.23}, {"target": "binded", "weight": "distance_to_ground", "value": 426.76}, {"target": "binded", "weight": "kde", "value": 654.09}, {"target": "inv-binded", "weight": "energy_bins", "value": 443.78}, {"target": "inv-binded", "weight": "energy_bins", "value": 789.94}, {"target": "inv-binded", "weight": "distance_to_ground", "value": 1339.42}, {"target": "inv-binded", "weight": "kde", "value": 462.08}, {"target": "log-binded", "weight": "energy_bins", "value": 553.74}, {"target": "log-binded", "weight": "energy_bins", "value": 552.84}, {"target": "log-binded", "weight": "distance_to_ground", "value": 606.24}, {"target": "log-binded", "weight": "kde", "value": 588.22}, {"target": "raw", "weight": "energy_bins", "value": 904.73}, {"target": "raw", "weight": "energy_bins", "value": 997.73}, {"target": "raw", "weight": "distance_to_ground", "value": 991.86}, {"target": "raw", "weight": "kde", "value": 1017.82}, {"target": "binded", "weight": "energy_bins", "value": 450.36}, {"target": "binded", "weight": "energy_bins", "value": 504.81}, {"target": "binded", "weight": "distance_to_ground", "value": 443.03}, {"target": "binded", "weight": "kde", "value": 496.12}, {"target": "inv-binded", "weight": "energy_bins", "value": 2695.8}, {"target": "inv-binded", "weight": "energy_bins", "value": 665.84}, {"target": "inv-binded", "weight": "distance_to_ground", "value": 93152.64}, {"target": "inv-binded", "weight": "kde", "value": 540.79}, {"target": "log-binded", "weight": "energy_bins", "value": 528.84}, {"target": "log-binded", "weight": "energy_bins", "value": 547.24}, {"target": "log-binded", "weight": "distance_to_ground", "value": 544.07}, {"target": "log-binded", "weight": "kde", "value": 543.61}];
+const DATA_MED  = [{"target": "raw", "weight": "no-weights", "value": 13.67}, {"target": "raw", "weight": "energy_bins", "value": 22.68}, {"target": "raw", "weight": "distance_to_ground", "value": 22.69}, {"target": "raw", "weight": "kde", "value": 23.56}, {"target": "binded", "weight": "no-weights", "value": 6.26}, {"target": "binded", "weight": "energy_bins", "value": 14.02}, {"target": "binded", "weight": "distance_to_ground", "value": 14.23}, {"target": "binded", "weight": "kde", "value": 7.7}, {"target": "inv-binded", "weight": "no-weights", "value": 2.33}, {"target": "inv-binded", "weight": "energy_bins", "value": 3.66}, {"target": "inv-binded", "weight": "distance_to_ground", "value": 1.66}, {"target": "inv-binded", "weight": "kde", "value": 1.95}, {"target": "log-binded", "weight": "no-weights", "value": 17.31}, {"target": "log-binded", "weight": "energy_bins", "value": 13.62}, {"target": "log-binded", "weight": "distance_to_ground", "value": 20.59}, {"target": "log-binded", "weight": "kde", "value": 20.0}, {"target": "raw", "weight": "distance_to_ground", "value": 14.01}, {"target": "raw", "weight": "energy_bins", "value": 19.7}, {"target": "raw", "weight": "distance_to_ground", "value": 20.08}, {"target": "raw", "weight": "kde", "value": 14.12}, {"target": "binded", "weight": "distance_to_ground", "value": 10.14}, {"target": "binded", "weight": "energy_bins", "value": 13.38}, {"target": "binded", "weight": "distance_to_ground", "value": 8.16}, {"target": "binded", "weight": "kde", "value": 9.17}, {"target": "inv-binded", "weight": "distance_to_ground", "value": 1.73}, {"target": "inv-binded", "weight": "energy_bins", "value": 5.14}, {"target": "inv-binded", "weight": "distance_to_ground", "value": 2.04}, {"target": "inv-binded", "weight": "kde", "value": 1.53}, {"target": "log-binded", "weight": "distance_to_ground", "value": 13.5}, {"target": "log-binded", "weight": "energy_bins", "value": 18.09}, {"target": "log-binded", "weight": "distance_to_ground", "value": 15.72}, {"target": "log-binded", "weight": "kde", "value": 17.95}, {"target": "raw", "weight": "energy_bins", "value": 10.93}, {"target": "raw", "weight": "energy_bins", "value": 38.36}, {"target": "raw", "weight": "distance_to_ground", "value": 23.82}, {"target": "raw", "weight": "kde", "value": 20.34}, {"target": "binded", "weight": "energy_bins", "value": 9.05}, {"target": "binded", "weight": "energy_bins", "value": 15.02}, {"target": "binded", "weight": "distance_to_ground", "value": 6.75}, {"target": "binded", "weight": "kde", "value": 32.17}, {"target": "inv-binded", "weight": "energy_bins", "value": 1.0}, {"target": "inv-binded", "weight": "energy_bins", "value": 2.48}, {"target": "inv-binded", "weight": "distance_to_ground", "value": 2.02}, {"target": "inv-binded", "weight": "kde", "value": 2.11}, {"target": "log-binded", "weight": "energy_bins", "value": 5.84}, {"target": "log-binded", "weight": "energy_bins", "value": 8.36}, {"target": "log-binded", "weight": "distance_to_ground", "value": 9.61}, {"target": "log-binded", "weight": "kde", "value": 14.8}, {"target": "raw", "weight": "energy_bins", "value": 15.76}, {"target": "raw", "weight": "energy_bins", "value": 26.74}, {"target": "raw", "weight": "distance_to_ground", "value": 35.64}, {"target": "raw", "weight": "kde", "value": 70.15}, {"target": "binded", "weight": "energy_bins", "value": 10.66}, {"target": "binded", "weight": "energy_bins", "value": 9.03}, {"target": "binded", "weight": "distance_to_ground", "value": 9.84}, {"target": "binded", "weight": "kde", "value": 17.03}, {"target": "inv-binded", "weight": "energy_bins", "value": 1.32}, {"target": "inv-binded", "weight": "energy_bins", "value": 1.41}, {"target": "inv-binded", "weight": "distance_to_ground", "value": 1.99}, {"target": "inv-binded", "weight": "kde", "value": 1.28}, {"target": "log-binded", "weight": "energy_bins", "value": 8.43}, {"target": "log-binded", "weight": "energy_bins", "value": 7.15}, {"target": "log-binded", "weight": "distance_to_ground", "value": 5.6}, {"target": "log-binded", "weight": "kde", "value": 11.05}];
+const DATA_EV   = [{"target": "binded", "n_features": 5, "mae": 454.1}, {"target": "binded", "n_features": 9, "mae": 619.1}, {"target": "binded", "n_features": 13, "mae": 540.0}, {"target": "binded", "n_features": 23, "mae": 473.6}, {"target": "inv-binded", "n_features": 5, "mae": 907.4}, {"target": "inv-binded", "n_features": 9, "mae": 978.4}, {"target": "inv-binded", "n_features": 13, "mae": 758.8}, {"target": "inv-binded", "n_features": 23, "mae": 24263.8}, {"target": "log-binded", "n_features": 5, "mae": 587.3}, {"target": "log-binded", "n_features": 9, "mae": 682.9}, {"target": "log-binded", "n_features": 13, "mae": 575.3}, {"target": "log-binded", "n_features": 23, "mae": 540.9}, {"target": "raw", "n_features": 5, "mae": 593.2}, {"target": "raw", "n_features": 9, "mae": 585.4}, {"target": "raw", "n_features": 13, "mae": 667.7}, {"target": "raw", "n_features": 23, "mae": 978.0}];
+const TARGETS   = ["raw", "binded", "log-binded", "inv-binded"];
+const WEIGHTS   = ["no-weights", "energy_bins", "distance_to_ground", "kde"];
+const W_LABELS  = {"no-weights": "no weights", "energy_bins": "energy bins", "distance_to_ground": "distance", "kde": "KDE"};
+const T_COLORS  = ["#BA7517", "#1D9E75", "#7F77DD", "#D4537E"];
+const W_COLORS  = ["#378ADD", "#1D9E75", "#BA7517", "#D4537E"];
+
+Chart.defaults.font.family = 'DM Mono, monospace';
+Chart.defaults.color = '#6b6860';
+
+function buildGrouped(canvasId, dataArr, field) {
+  const datasets = WEIGHTS.map((w, wi) => ({
+    label: W_LABELS[w] || w,
+    data: TARGETS.map(t => {
+      const r = dataArr.find(d => d.target === t && d.weight === w);
+      return r ? r.value : null;
+    }),
+    backgroundColor: W_COLORS[wi] + 'cc',
+    borderColor: W_COLORS[wi],
+    borderWidth: 1.5,
+    borderRadius: 3,
+  }));
+  return new Chart(document.getElementById(canvasId), {
+    type: 'bar',
+    data: { labels: TARGETS, datasets },
+    options: {
+      responsive: true, maintainAspectRatio: false,
+      plugins: {
+        legend: { display: false },
+        tooltip: { callbacks: { label: c => `${W_LABELS[WEIGHTS[c.datasetIndex]] || WEIGHTS[c.datasetIndex]}: ${c.raw != null ? c.raw.toFixed(2) : '—'} cm⁻¹` } }
+      },
+      scales: {
+        x: { grid: { display: false } },
+        y: { title: { display: true, text: 'cm⁻¹', font: { size: 10 } }, grid: { color: '#f0ede7' } }
+      }
+    }
+  });
+}
+
+buildGrouped('maeChart', DATA_MAE, 'value');
+buildGrouped('medChart', DATA_MED, 'value');
+
+// Legend
+const leg = document.getElementById('weightLegend');
+WEIGHTS.forEach((w, i) => {
+  const item = document.createElement('span');
+  item.className = 'legend-item';
+  item.innerHTML = `<span class="legend-swatch" style="background:${W_COLORS[i]}"></span>${W_LABELS[w] || w}`;
+  leg.appendChild(item);
+});
+
+// EV chart
+(function() {
+  const featureSets = [...new Set(DATA_EV.map(d => d.n_features))].sort((a,b)=>a-b);
+  const datasets = TARGETS.filter(t => DATA_EV.some(d => d.target === t)).map((t, ti) => ({
+    label: t,
+    data: featureSets.map(nf => {
+      const r = DATA_EV.find(d => d.target === t && d.n_features === nf);
+      return r ? r.mae : null;
+    }),
+    borderColor: T_COLORS[ti],
+    backgroundColor: T_COLORS[ti] + '22',
+    pointBackgroundColor: T_COLORS[ti],
+    pointRadius: 5, borderWidth: 2,
+    fill: ti === 0,
+    tension: 0.3,
+    spanGaps: true,
+  }));
+  new Chart(document.getElementById('evChart'), {
+    type: 'line',
+    data: { labels: featureSets.map(n => `ev — ${n} feat`), datasets },
+    options: {
+      responsive: true, maintainAspectRatio: false,
+      plugins: {
+        legend: { display: true, position: 'top', labels: { font: { size: 11 }, boxWidth: 12 } },
+        tooltip: { callbacks: { label: c => `${c.dataset.label}: ${c.raw?.toFixed(1)} cm⁻¹` } }
+      },
+      scales: {
+        x: { grid: { display: false } },
+        y: { title: { display: true, text: 'Mean test MAE (cm⁻¹)', font: { size: 10 } }, grid: { color: '#f0ede7' } }
+      }
+    }
+  });
+})();
+</script>
+</body>
+</html>

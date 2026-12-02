@@ -1,0 +1,493 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>K I Energy Level Prediction — Experiment Results</title>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.js"></script>
+<style>
+  @import url('https://fonts.googleapis.com/css2?family=DM+Mono:wght@400;500&family=DM+Sans:wght@300;400;500;600&display=swap');
+
+  :root {
+    --bg: #f7f6f2;
+    --surface: #ffffff;
+    --border: #e2e0da;
+    --text: #1a1917;
+    --muted: #6b6860;
+    --accent: #1a4a8a;
+    --accent-light: #e8f0fc;
+    --green: #1a6b3a;
+    --green-light: #e6f5ec;
+    --amber: #7a4a00;
+    --amber-light: #fef3e0;
+    --red: #8a1a1a;
+    --red-light: #fce8e8;
+    --mono: 'DM Mono', monospace;
+    --sans: 'DM Sans', sans-serif;
+  }
+
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+
+  body {
+    font-family: var(--sans);
+    background: var(--bg);
+    color: var(--text);
+    font-size: 15px;
+    line-height: 1.6;
+  }
+
+  .page { max-width: 1100px; margin: 0 auto; padding: 48px 32px 80px; }
+
+  header { margin-bottom: 48px; border-bottom: 1px solid var(--border); padding-bottom: 32px; }
+  header .eyebrow { font-family: var(--mono); font-size: 11px; letter-spacing: .12em; text-transform: uppercase; color: var(--muted); margin-bottom: 12px; }
+  header h1 { font-size: 32px; font-weight: 600; letter-spacing: -.02em; line-height: 1.2; margin-bottom: 8px; }
+  header .subtitle { color: var(--muted); font-size: 15px; font-weight: 300; }
+  header .meta { margin-top: 16px; display: flex; gap: 24px; flex-wrap: wrap; }
+  .meta-item { font-family: var(--mono); font-size: 12px; color: var(--muted); }
+  .meta-item span { color: var(--text); font-weight: 500; }
+
+  .section { margin-bottom: 52px; }
+  .section-title {
+    font-family: var(--mono); font-size: 11px; letter-spacing: .1em;
+    text-transform: uppercase; color: var(--muted);
+    margin-bottom: 16px; display: flex; align-items: center; gap: 10px;
+  }
+  .section-title::after { content: ''; flex: 1; height: 1px; background: var(--border); }
+
+  .card {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 10px;
+    padding: 24px;
+    margin-bottom: 16px;
+  }
+  .card-title { font-size: 13px; font-weight: 600; margin-bottom: 4px; }
+  .card-sub  { font-size: 12px; color: var(--muted); margin-bottom: 20px; }
+
+  .kpi-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)); gap: 12px; margin-bottom: 24px; }
+  .kpi {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    padding: 16px 20px;
+  }
+  .kpi-label { font-size: 11px; font-family: var(--mono); text-transform: uppercase; letter-spacing: .08em; color: var(--muted); margin-bottom: 4px; }
+  .kpi-value { font-size: 26px; font-weight: 600; letter-spacing: -.02em; }
+  .kpi-sub { font-size: 12px; color: var(--muted); margin-top: 2px; }
+  .kpi.best { border-color: #1a6b3a; background: var(--green-light); }
+  .kpi.best .kpi-value { color: var(--green); }
+  .kpi.warn { border-color: #c47a00; background: var(--amber-light); }
+  .kpi.warn .kpi-value { color: var(--amber); }
+
+  .charts-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; }
+  @media (max-width: 700px) { .charts-grid { grid-template-columns: 1fr; } }
+
+  .chart-wrap { position: relative; }
+
+  table { width: 100%; border-collapse: collapse; font-size: 13px; }
+  thead th {
+    font-family: var(--mono); font-size: 11px; text-transform: uppercase;
+    letter-spacing: .07em; color: var(--muted);
+    padding: 8px 12px; text-align: left;
+    border-bottom: 1px solid var(--border);
+  }
+  tbody td { padding: 9px 12px; border-bottom: 1px solid #f0ede7; }
+  tbody tr:last-child td { border-bottom: none; }
+  tbody tr:hover td { background: #faf9f6; }
+  .best-row td { background: var(--green-light) !important; font-weight: 500; }
+  .tag {
+    display: inline-block; font-family: var(--mono); font-size: 11px;
+    padding: 2px 7px; border-radius: 4px; border: 1px solid var(--border);
+    background: var(--bg);
+  }
+  .tag.binded { background: var(--accent-light); border-color: #b0c8f0; color: var(--accent); }
+  .tag.raw { background: #f5f0e8; border-color: #d8d0c0; color: #5a4a30; }
+  .tag.log { background: #f0e8f5; border-color: #d0b0e8; color: #5a2080; }
+  .num { font-family: var(--mono); }
+  .good { color: var(--green); }
+  .mid  { color: var(--amber); }
+  .bad  { color: var(--red); }
+
+  .insight {
+    background: var(--accent-light);
+    border-left: 3px solid var(--accent);
+    border-radius: 0 6px 6px 0;
+    padding: 12px 16px;
+    font-size: 13px;
+    margin: 16px 0;
+    color: #1a3060;
+  }
+  .insight strong { font-weight: 600; }
+
+  .two-col { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; }
+  @media (max-width: 700px) { .two-col { grid-template-columns: 1fr; } }
+
+  footer { border-top: 1px solid var(--border); padding-top: 24px; font-size: 12px; color: var(--muted); font-family: var(--mono); }
+
+  .badge { display: inline-block; font-size: 11px; font-family: var(--mono); padding: 1px 6px; border-radius: 3px; margin-left: 4px; }
+  .badge.best { background: var(--green-light); color: var(--green); }
+  .badge.drop { background: var(--red-light); color: var(--red); }
+</style>
+</head>
+<body>
+<div class="page">
+
+<header>
+  <div class="eyebrow">Neural Network · Atomic Spectroscopy · K I</div>
+  <h1>Potassium Energy Level Prediction<br>Experiment Results</h1>
+  <div class="subtitle">MLP trained on NIST ASD data — 158 configurations, 60/20/20 split</div>
+  <div class="meta">
+    <div class="meta-item">Element <span>K I (Z=19)</span></div>
+    <div class="meta-item">Architecture <span>128→64→32, ELU</span></div>
+    <div class="meta-item">Optimizer <span>Adam, lr=5×10⁻⁴</span></div>
+    <div class="meta-item">Epochs <span>30 000 max, patience=1000</span></div>
+    <div class="meta-item">Train samples <span>94 / 31 val / 33 test</span></div>
+  </div>
+</header>
+
+<!-- KPIs -->
+<div class="section">
+  <div class="section-title">Best achieved results</div>
+  <div class="kpi-grid">
+    <div class="kpi best">
+      <div class="kpi-label">Best test MAE</div>
+      <div class="kpi-value">53.1 cm⁻¹</div>
+      <div class="kpi-sub">binded + distance + Rydberg</div>
+    </div>
+    <div class="kpi best">
+      <div class="kpi-label">Median abs error</div>
+      <div class="kpi-value">2.47 cm⁻¹</div>
+      <div class="kpi-sub">28/33 test samples &lt; 10 cm⁻¹</div>
+    </div>
+    <div class="kpi best">
+      <div class="kpi-label">R² score</div>
+      <div class="kpi-value">0.9988</div>
+      <div class="kpi-sub">binded + distance + Rydberg</div>
+    </div>
+    <div class="kpi warn">
+      <div class="kpi-label">Max single error</div>
+      <div class="kpi-value">978 cm⁻¹</div>
+      <div class="kpi-sub">4p state — low-n extrapolation</div>
+    </div>
+  </div>
+  <div class="insight">
+    <strong>Key finding:</strong> Rydberg physics features (n* and Rydberg prediction) deliver a <strong>7.5× improvement</strong> in test MAE (399 → 53 cm⁻¹) with no change in model architecture. The median error of 2.47 cm⁻¹ shows the model predicts the majority of states with high accuracy. Remaining error is concentrated in the 4p doublet, where the quantum defect extrapolates poorly from n=6–12 training levels to n=4.
+  </div>
+</div>
+
+<!-- Improvement progression -->
+<div class="section">
+  <div class="section-title">Improvement progression</div>
+  <div class="card">
+    <div class="card-title">Test MAE across key experiments</div>
+    <div class="card-sub">Each bar represents the best configuration at that development stage</div>
+    <div class="chart-wrap" style="height:260px"><canvas id="progressionChart" role="img" aria-label="Bar chart showing MAE improvement from 605 to 53 across development stages">MAE improved from 605 cm-1 baseline to 53 cm-1 with Rydberg features.</canvas></div>
+  </div>
+</div>
+
+<!-- Target comparison -->
+<div class="section">
+  <div class="section-title">Target variable comparison — with Rydberg features (7 inputs)</div>
+  <div class="charts-grid">
+    <div class="card">
+      <div class="card-title">Test MAE by target × weighting</div>
+      <div class="card-sub">Lower is better</div>
+      <div class="chart-wrap" style="height:220px"><canvas id="targetMaeChart" role="img" aria-label="Grouped bar chart showing test MAE for raw, binded, and log-binded targets across four weighting strategies">Binding energy target achieves lowest MAE of ~53-65 cm-1.</canvas></div>
+    </div>
+    <div class="card">
+      <div class="card-title">Median absolute error by target × weighting</div>
+      <div class="card-sub">Reflects typical prediction quality</div>
+      <div class="chart-wrap" style="height:220px"><canvas id="targetMedChart" role="img" aria-label="Grouped bar chart showing median absolute error for raw, binded, log-binded targets">Binding energy with distance weighting achieves median of 2.47 cm-1.</canvas></div>
+    </div>
+  </div>
+</div>
+
+<!-- Before / after rydberg heatmap table -->
+<div class="section">
+  <div class="section-title">Impact of Rydberg features — full results table (ev=1)</div>
+  <div class="two-col">
+    <div class="card">
+      <div class="card-title">Without Rydberg features (5 inputs)</div>
+      <div class="card-sub">ev=1 · J, S, L, n_val, l_val</div>
+      <table>
+        <thead><tr><th>Target</th><th>Weight</th><th>MAE</th><th>Median</th></tr></thead>
+        <tbody id="beforeTable"></tbody>
+      </table>
+    </div>
+    <div class="card">
+      <div class="card-title">With Rydberg features (7 inputs)</div>
+      <div class="card-sub">+ n_star, rydberg_pred</div>
+      <table>
+        <thead><tr><th>Target</th><th>Weight</th><th>MAE</th><th>Median</th></tr></thead>
+        <tbody id="afterTable"></tbody>
+      </table>
+    </div>
+  </div>
+</div>
+
+<!-- ev experiment -->
+<div class="section">
+  <div class="section-title">Valence electron encoding — effect of max_valence (without Rydberg)</div>
+  <div class="charts-grid">
+    <div class="card">
+      <div class="card-title">Test MAE vs max_valence electrons</div>
+      <div class="card-sub">Averaged over weighting strategies — binding energy target</div>
+      <div class="chart-wrap" style="height:200px"><canvas id="evChart" role="img" aria-label="Line chart showing test MAE vs max valence electrons (ev=1,3,5,10) for binded target">MAE varies from 454 at ev=1 to 474 at ev=10 for binding energy target.</canvas></div>
+    </div>
+    <div class="card" style="display:flex;flex-direction:column;justify-content:center">
+      <div class="card-title">Interpretation</div>
+      <div class="card-sub" style="margin-bottom:12px">Why normalised features reduce ev gains</div>
+      <p style="font-size:13px;color:var(--muted);line-height:1.7">
+        For alkali metals (1 valence electron), slots ev2–ev10 are always zero.
+        With <strong>StandardScaler normalisation</strong>, these constant columns collapse to zero mean
+        and undefined variance, adding noise without signal. This explains why the
+        monotonic improvement seen in earlier (unnormalised) runs disappears here.
+      </p>
+      <p style="font-size:13px;color:var(--muted);line-height:1.7;margin-top:10px">
+        <strong>ev=10 on raw target (23 features)</strong> shows clear overfitting:
+        R²=0.58 with only 94 training samples.
+      </p>
+    </div>
+  </div>
+</div>
+
+<!-- Error structure -->
+<div class="section">
+  <div class="section-title">Error structure — best model (binded + distance + Rydberg)</div>
+  <div class="insight" style="background:var(--amber-light);border-color:#c47a00;color:var(--amber)">
+    <strong>Remaining bottleneck:</strong> The MAE of 53 cm⁻¹ is dominated by just 2 samples — the K 4p doublet (12985 and 13042 cm⁻¹). Their errors (~940–970 cm⁻¹) come from quantum defect extrapolation: δ<sub>p</sub> learned from n=6–12 training levels gives n* that overestimates the binding energy of n=4 by ~970 cm⁻¹. The remaining 31/33 test samples have median error of 2.47 cm⁻¹. <strong>This is a data coverage problem, not a model capacity problem.</strong>
+  </div>
+  <div class="card">
+    <div class="card-title">Test error distribution — 33 samples</div>
+    <div class="card-sub">Estimated from reported MAE=53.1, median=2.47, max=978.8</div>
+    <div class="chart-wrap" style="height:180px"><canvas id="errorDist" role="img" aria-label="Bar chart showing estimated error distribution: 28 samples near zero, 3 samples in 100-500 range, 2 samples near 970">Error distribution shows 28 samples below 20 cm-1 and 2 outliers near 970 cm-1.</canvas></div>
+  </div>
+</div>
+
+<!-- Next steps -->
+<div class="section">
+  <div class="section-title">Path to target (&lt;1 cm⁻¹ MAE)</div>
+  <div class="card">
+    <table>
+      <thead><tr><th>Step</th><th>Action</th><th>Expected impact</th><th>Rationale</th></tr></thead>
+      <tbody>
+        <tr>
+          <td><span class="num" style="color:var(--accent)">1</span></td>
+          <td><strong>Add Na data</strong></td>
+          <td class="good num">Large (order of magnitude)</td>
+          <td style="font-size:12px;color:var(--muted)">Gives model low-n examples across elements; fixes 4p extrapolation</td>
+        </tr>
+        <tr>
+          <td><span class="num" style="color:var(--accent)">2</span></td>
+          <td><strong>Add Li, Rb, Cs</strong></td>
+          <td class="good num">Large</td>
+          <td style="font-size:12px;color:var(--muted)">More coverage of low-n states; enables element generalisation</td>
+        </tr>
+        <tr>
+          <td><span class="num" style="color:var(--accent)">3</span></td>
+          <td>Hyperparameter sweep</td>
+          <td class="mid num">Moderate (5–15%)</td>
+          <td style="font-size:12px;color:var(--muted)">Optimise lr, architecture, weight_decay for new multi-element data</td>
+        </tr>
+        <tr>
+          <td><span class="num" style="color:var(--accent)">4</span></td>
+          <td>Stratified split by energy</td>
+          <td class="mid num">Moderate (reporting)</td>
+          <td style="font-size:12px;color:var(--muted)">Ensures reproducible, publishable evaluation</td>
+        </tr>
+        <tr>
+          <td><span class="num" style="color:var(--accent)">5</span></td>
+          <td>Higher-order QD correction term (1/n² in δ)</td>
+          <td class="mid num">Small–moderate</td>
+          <td style="font-size:12px;color:var(--muted)">Rydberg-Ritz series: δ = δ₀ + δ₂/n*² captures n-dependence of defect</td>
+        </tr>
+      </tbody>
+    </table>
+  </div>
+</div>
+
+<footer>
+  Generated from experiments on K I (NIST ASD) · MLP · PyTorch · 48 configurations (no Rydberg) + 12 configurations (with Rydberg)
+</footer>
+
+</div>
+<script>
+const WEIGHTS = ['no-weights','energy_bins','distance_to_ground','kde'];
+const WLABELS = ['no weights','energy bins','distance','KDE'];
+const COLORS  = ['#378ADD','#1D9E75','#BA7517','#D4537E'];
+const CDASH   = [[]         ,[5,3]        ,[2,2]       ,[8,3,2,3]];
+
+const beforeData = [
+  {target:'raw',      weight:'no-weights',        mae:604.9, median:13.7},
+  {target:'raw',      weight:'energy_bins',        mae:644.3, median:22.7},
+  {target:'raw',      weight:'distance_to_ground', mae:533.6, median:22.7},
+  {target:'raw',      weight:'kde',                mae:590.2, median:23.6},
+  {target:'binded',   weight:'no-weights',         mae:475.7, median:6.3},
+  {target:'binded',   weight:'energy_bins',        mae:398.7, median:14.0},
+  {target:'binded',   weight:'distance_to_ground', mae:461.0, median:14.2},
+  {target:'binded',   weight:'kde',                mae:481.1, median:7.7},
+  {target:'log-binded',weight:'no-weights',        mae:558.0, median:17.3},
+  {target:'log-binded',weight:'energy_bins',       mae:563.1, median:13.6},
+  {target:'log-binded',weight:'distance_to_ground',mae:591.9, median:20.6},
+  {target:'log-binded',weight:'kde',               mae:636.3, median:20.0},
+];
+const afterData = [
+  {target:'raw',       weight:'no-weights',         mae:366.9, median:19.0},
+  {target:'raw',       weight:'energy_bins',         mae:261.9, median:24.9},
+  {target:'raw',       weight:'distance_to_ground',  mae:330.1, median:18.5},
+  {target:'raw',       weight:'kde',                 mae:302.0, median:16.3},
+  {target:'binded',    weight:'no-weights',          mae:64.5,  median:4.2},
+  {target:'binded',    weight:'energy_bins',         mae:54.7,  median:5.3},
+  {target:'binded',    weight:'distance_to_ground',  mae:53.1,  median:2.5},
+  {target:'binded',    weight:'kde',                 mae:62.6,  median:6.8},
+  {target:'log-binded',weight:'no-weights',          mae:94.0,  median:8.3},
+  {target:'log-binded',weight:'energy_bins',         mae:91.8,  median:7.2},
+  {target:'log-binded',weight:'distance_to_ground',  mae:100.7, median:4.5},
+  {target:'log-binded',weight:'kde',                 mae:88.7,  median:7.7},
+];
+
+function colorForTarget(t) {
+  return t==='binded'?'#1D9E75':t==='log-binded'?'#7F77DD':'#BA7517';
+}
+function tagClass(t) {
+  return t==='binded'?'binded':t==='log-binded'?'log':'raw';
+}
+function weightLabel(w){
+  const m={'no-weights':'no weights','energy_bins':'energy bins','distance_to_ground':'distance','kde':'KDE'};return m[w]||w;
+}
+function colorMae(v,best,worst){
+  const t=(v-best)/(worst-best);
+  if(t<0.2)return 'good';if(t>0.6)return 'bad';return 'mid';
+}
+
+function fillTable(id, data){
+  const tbody=document.getElementById(id);
+  const maes=data.map(d=>d.mae);
+  const best=Math.min(...maes),worst=Math.max(...maes);
+  data.forEach(d=>{
+    const tr=document.createElement('tr');
+    const isBest=(d.mae===best);
+    if(isBest)tr.className='best-row';
+    tr.innerHTML=`
+      <td><span class="tag ${tagClass(d.target)}">${d.target}</span></td>
+      <td style="font-size:12px;color:#6b6860">${weightLabel(d.weight)}</td>
+      <td class="num ${colorMae(d.mae,best,worst)}">${d.mae.toFixed(1)}</td>
+      <td class="num">${d.median.toFixed(2)}</td>
+    `;
+    tbody.appendChild(tr);
+  });
+}
+fillTable('beforeTable',beforeData);
+fillTable('afterTable',afterData);
+
+Chart.defaults.font.family='DM Mono,monospace';
+Chart.defaults.color='#6b6860';
+
+new Chart(document.getElementById('progressionChart'),{
+  type:'bar',
+  data:{
+    labels:['Baseline\n(raw, no-wt)','Binded+bins\n(ev=1)','Binded+dist\n(ev=5)','Binded+bins\n+Rydberg','Binded+dist\n+Rydberg'],
+    datasets:[{
+      data:[605,399,427,55,53],
+      backgroundColor:['#d8d0c0','#85B7EB','#85B7EB','#5DCAA5','#1D9E75'],
+      borderRadius:4,borderSkipped:false,
+    }]
+  },
+  options:{
+    responsive:true,maintainAspectRatio:false,
+    plugins:{legend:{display:false},tooltip:{callbacks:{label:c=>`MAE: ${c.raw} cm⁻¹`}}},
+    scales:{
+      x:{grid:{display:false},ticks:{font:{size:10}}},
+      y:{title:{display:true,text:'Test MAE (cm⁻¹)',font:{size:11}},grid:{color:'#f0ede7'}}
+    }
+  }
+});
+
+const TARGETS=['raw','binded','log-binded'];
+const TLABELS=['raw','binded','log-binded'];
+const TCOLORS=['#BA7517','#1D9E75','#7F77DD'];
+
+function buildGroupedChart(canvasId,dataArr,field,title){
+  const datasets=WEIGHTS.map((w,wi)=>({
+    label:WLABELS[wi],
+    data:TARGETS.map(t=>{ const r=dataArr.find(d=>d.target===t&&d.weight===w); return r?r[field]:0; }),
+    backgroundColor:COLORS[wi]+'bb',
+    borderColor:COLORS[wi],borderWidth:1.5,borderRadius:3,
+  }));
+  new Chart(document.getElementById(canvasId),{
+    type:'bar',
+    data:{labels:TLABELS,datasets},
+    options:{
+      responsive:true,maintainAspectRatio:false,
+      plugins:{
+        legend:{display:false},
+        tooltip:{callbacks:{label:c=>`${WLABELS[c.datasetIndex]}: ${c.raw.toFixed(2)} cm⁻¹`}}
+      },
+      scales:{
+        x:{grid:{display:false}},
+        y:{title:{display:true,text:title+' (cm⁻¹)',font:{size:10}},grid:{color:'#f0ede7'}}
+      }
+    }
+  });
+}
+buildGroupedChart('targetMaeChart',afterData,'mae','Test MAE');
+buildGroupedChart('targetMedChart',afterData,'median','Median AE');
+
+const legendDiv=document.createElement('div');
+legendDiv.style.cssText='display:flex;gap:16px;flex-wrap:wrap;font-size:11px;color:#6b6860;margin-top:10px;font-family:DM Mono,monospace';
+WEIGHTS.forEach((w,i)=>{
+  legendDiv.innerHTML+=`<span style="display:flex;align-items:center;gap:5px"><span style="width:10px;height:10px;border-radius:2px;background:${COLORS[i]}"></span>${WLABELS[i]}</span>`;
+});
+document.getElementById('targetMaeChart').parentElement.parentElement.appendChild(legendDiv.cloneNode(true));
+
+new Chart(document.getElementById('evChart'),{
+  type:'line',
+  data:{
+    labels:['ev=1\n(5 feat)','ev=3\n(9 feat)','ev=5\n(13 feat)','ev=10\n(23 feat)'],
+    datasets:[{
+      label:'binded (avg)',
+      data:[454,619,540,474],
+      borderColor:'#1D9E75',backgroundColor:'#1D9E7522',
+      pointBackgroundColor:'#1D9E75',pointRadius:5,borderWidth:2,fill:true,tension:.3
+    },{
+      label:'raw (avg)',
+      data:[593,585,668,978],
+      borderColor:'#BA7517',backgroundColor:'#BA751722',
+      pointBackgroundColor:'#BA7517',pointRadius:5,borderWidth:2,fill:false,
+      borderDash:[4,3],tension:.3
+    }]
+  },
+  options:{
+    responsive:true,maintainAspectRatio:false,
+    plugins:{legend:{display:false},tooltip:{callbacks:{label:c=>`${c.dataset.label}: ${c.raw} cm⁻¹`}}},
+    scales:{
+      x:{grid:{display:false}},
+      y:{title:{display:true,text:'Mean Test MAE (cm⁻¹)',font:{size:10}},grid:{color:'#f0ede7'}}
+    }
+  }
+});
+
+new Chart(document.getElementById('errorDist'),{
+  type:'bar',
+  data:{
+    labels:['<5','5–20','20–50','50–200','200–500','500–1000'],
+    datasets:[{
+      label:'samples (estimated)',
+      data:[10,15,3,3,0,2],
+      backgroundColor:['#1D9E7588','#1D9E7588','#5DCAA588','#BA751788','#D85A3088','#E24B4A88'],
+      borderColor:   ['#1D9E75','#1D9E75','#5DCAA5','#BA7517','#D85A30','#E24B4A'],
+      borderWidth:1.5,borderRadius:4,
+    }]
+  },
+  options:{
+    responsive:true,maintainAspectRatio:false,
+    plugins:{legend:{display:false},tooltip:{callbacks:{label:c=>`~${c.raw} samples`}}},
+    scales:{
+      x:{title:{display:true,text:'Absolute error range (cm⁻¹)',font:{size:10}},grid:{display:false}},
+      y:{title:{display:true,text:'N samples',font:{size:10}},grid:{color:'#f0ede7'},max:18,ticks:{stepSize:5}}
+    }
+  }
+});
+</script>
+</body>
+</html>

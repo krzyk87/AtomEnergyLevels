@@ -1,0 +1,2051 @@
+<!DOCTYPE html><html lang='en'><head><meta charset='utf-8'>
+<meta name='viewport' content='width=device-width, initial-scale=1'>
+<title>Analiza zmiennych w uczeniu maszynowym — Kobalt I (Co I)</title>
+<link rel='preconnect' href='https://fonts.googleapis.com'>
+<link href='https://fonts.googleapis.com/css2?family=IBM+Plex+Sans:wght@400;500;600;700&family=IBM+Plex+Mono:wght@400;500&display=swap' rel='stylesheet'>
+<script src='https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.js'></script>
+<style>
+:root { --navy:#0f172a; --navy2:#1e293b; --ink:#1f2937; --muted:#6b7280;
+  --line:#e5e7eb; --bg:#f7f8fa; }
+* { box-sizing:border-box; }
+body { margin:0; background:var(--bg); color:var(--ink);
+  font-family:'IBM Plex Sans',-apple-system,Segoe UI,Roboto,sans-serif; line-height:1.55; }
+code, .eqn, .mono { font-family:'IBM Plex Mono',ui-monospace,Menlo,monospace; }
+
+/* Sidebar */
+.sidebar { position:fixed; top:0; left:0; width:240px; height:100vh; background:var(--navy);
+  color:#cbd5e1; padding:22px 0; overflow-y:auto; z-index:50; }
+.sidebar .brand { font-size:20px; font-weight:700; color:#fff; padding:0 22px 16px;
+  border-bottom:1px solid #1e293b; }
+.sidebar .brand span { display:block; font-size:12px; font-weight:400; color:#64748b; margin-top:2px; }
+.sidebar ul { list-style:none; margin:14px 0; padding:0; }
+.sidebar li a { display:block; padding:9px 22px; color:#cbd5e1; text-decoration:none;
+  font-size:14px; border-left:3px solid transparent; }
+.sidebar li a:hover { background:#1e293b; color:#fff; border-left-color:#3b82f6; }
+.nav-foot { padding:14px 22px; font-size:11px; color:#475569; border-top:1px solid #1e293b;
+  position:absolute; bottom:0; width:100%; }
+.menu-btn { display:none; position:fixed; top:12px; left:12px; z-index:60;
+  background:var(--navy); color:#fff; border:0; border-radius:6px; padding:8px 12px; font-size:14px; }
+
+/* Content */
+.content { margin-left:240px; max-width:1080px; padding:0 40px 80px; }
+.page-head { padding:40px 0 28px; border-bottom:2px solid var(--line); margin-bottom:8px; }
+.page-head h1 { font-size:26px; margin:0 0 8px; color:var(--navy); }
+.page-head p { margin:0; color:var(--muted); font-size:15px; }
+section { padding:34px 0; border-bottom:1px solid var(--line); scroll-margin-top:20px; }
+section > h2 { font-size:21px; color:var(--navy); margin:0 0 18px; }
+section h3 { font-size:16px; color:var(--navy2); margin:26px 0 12px; }
+section h4 { font-size:14px; margin:0 0 12px; }
+.muted { color:var(--muted); font-weight:400; font-size:12px; }
+
+/* Intro two-column */
+.two-col { display:grid; grid-template-columns:1fr 280px; gap:30px; align-items:start; }
+.col-text p { margin:0 0 14px; }
+.glance { background:var(--navy); color:#fff; border-radius:12px; padding:22px; }
+.glance h3 { color:#94a3b8; font-size:12px; text-transform:uppercase; letter-spacing:.08em;
+  margin:0 0 14px; }
+.g-num { font-size:24px; font-weight:700; color:#fff; }
+.g-lbl { font-size:12px; color:#94a3b8; margin-bottom:16px; }
+
+/* Dataset cards */
+.card-grid { display:grid; grid-template-columns:repeat(3,1fr); gap:16px; margin-bottom:24px; }
+.dcard { background:#fff; border:1px solid var(--line); border-radius:10px; padding:16px 18px; }
+.dc-t { font-size:12px; color:var(--muted); text-transform:uppercase; letter-spacing:.04em; }
+.dc-v { font-size:20px; font-weight:600; color:var(--navy); margin:6px 0 4px; }
+.dc-s { font-size:12px; color:var(--muted); }
+.card { background:#fff; border:1px solid var(--line); border-radius:10px; padding:20px;
+  margin-bottom:20px; }
+.doughnut-wrap { max-width:420px; margin:0 auto; height:300px; }
+.note, .desc { background:#eff6ff; border-left:4px solid #2563eb; border-radius:6px;
+  padding:14px 18px; margin:16px 0; }
+.note p, .desc p { margin:0 0 8px; font-size:14px; }
+.note p:last-child, .desc p:last-child { margin-bottom:0; }
+
+/* Feature catalogue */
+.group { margin-bottom:30px; }
+.group-head { border-left:5px solid; padding:6px 0 6px 14px; margin-bottom:14px; }
+.group-head h3 { margin:0; color:var(--navy); }
+.feat-cards { display:grid; grid-template-columns:1fr 1fr; gap:16px; }
+.fcard { border:1px solid var(--line); border-top:3px solid var(--gc,#888); border-radius:10px;
+  padding:16px 18px; background:#fff; }
+.fc-name code { font-size:15px; font-weight:600; color:var(--navy); background:#f1f5f9;
+  padding:2px 7px; border-radius:5px; }
+.fc-disp { display:block; font-size:13px; color:var(--muted); margin-top:5px; }
+.eqn { background:#0f172a; color:#e2e8f0; border-radius:6px; padding:10px 14px; margin:12px 0;
+  font-size:14px; overflow-x:auto; }
+.phys p { font-size:14px; margin:0 0 8px; }
+.why { background:#eff6ff; border-radius:6px; padding:10px 14px; margin:10px 0; }
+.why-tag { display:inline-block; font-size:11px; font-weight:600; color:#2563eb;
+  text-transform:uppercase; letter-spacing:.05em; margin-bottom:4px; }
+.why p { font-size:13px; margin:0; color:#1e3a5f; }
+.ref { font-size:12px; font-style:italic; color:var(--muted); margin-top:8px; }
+
+/* Tables */
+.table-wrap { overflow-x:auto; }
+table { border-collapse:collapse; width:100%; font-size:13px; }
+th, td { border:1px solid var(--line); padding:7px 10px; text-align:right; }
+th { background:#f1f5f9; color:var(--navy2); }
+td:first-child, th:first-child { text-align:left; }
+table.sortable th { cursor:pointer; user-select:none; }
+table.sortable th:hover { background:#e2e8f0; }
+tr.best { background:#ecfdf5; font-weight:600; }
+.empty { color:var(--muted); font-style:italic; }
+
+/* Heatmap */
+.heatmap-wrap { overflow-x:auto; padding-top:60px; }
+table.heatmap { border-collapse:collapse; width:auto; }
+table.heatmap td, table.heatmap th { border:1px solid #fff; padding:0; width:34px; height:26px;
+  text-align:center; font-size:10px; }
+table.heatmap th.hrow { background:#f1f5f9; text-align:right; padding:0 6px; white-space:nowrap;
+  font-size:11px; width:auto; }
+table.heatmap th.hrot { background:transparent; height:60px; position:relative; }
+table.heatmap th.hrot span { position:absolute; bottom:4px; left:50%; transform:translateX(-50%) rotate(-60deg);
+  transform-origin:left bottom; white-space:nowrap; font-size:11px; font-weight:500; }
+
+/* Charts */
+.chart-box { position:relative; width:100%; }
+
+/* Outlook */
+ul.outlook { list-style:none; padding:0; margin:0; }
+ul.outlook li { display:flex; gap:14px; align-items:flex-start; background:#fff;
+  border:1px solid var(--line); border-radius:10px; padding:16px 18px; margin-bottom:14px; }
+ul.outlook .bullet { color:#2563eb; font-size:22px; line-height:1; }
+
+.page-foot { padding:26px 0 0; color:var(--muted); font-size:13px; }
+
+@media (max-width:880px) {
+  .sidebar { transform:translateX(-100%); transition:transform .2s; }
+  body.nav-open .sidebar { transform:translateX(0); }
+  .menu-btn { display:block; }
+  .content { margin-left:0; padding:50px 18px 60px; }
+  .two-col, .card-grid, .feat-cards { grid-template-columns:1fr; }
+}
+</style></head><body>
+<nav class='sidebar'>
+<div class='brand'>Co I<span>feature report</span></div>
+<ul>
+<li><a href='#intro'>1 · Introduction</a></li>
+<li><a href='#dataset'>2 · Dataset Overview</a></li>
+<li><a href='#catalogue'>3 · Feature Catalogue</a></li>
+<li><a href='#stats'>4 · Feature Statistics</a></li>
+<li><a href='#collinearity'>5 · Collinearity</a></li>
+<li><a href='#importance'>6 · Feature Importance</a></li>
+<li><a href='#results'>7 · Model Results</a></li>
+<li><a href='#outlook'>8 · Outlook</a></li>
+</ul>
+<div class='nav-foot'>Generated 2026-12-02</div>
+</nav>
+<button class='menu-btn' onclick="document.body.classList.toggle('nav-open')">☰ Sections</button>
+<main class='content'>
+<header class='page-head'>
+<h1>Analiza zmiennych w uczeniu maszynowym — Kobalt I (Co I)</h1>
+<p>Inżynieria cech oparta na fizyce do przewidywania poziomów energetycznych atomów</p>
+</header>
+<section id='intro'><h2>1 · Introduction</h2>
+<div class='two-col'>
+<div class='col-text'><p>Cel: Zastosuje uczenia maszynowego do problemu w spektroskopii atomowej: przewidywania elektronowych poziomów energetycznych złożonych atomów wieloelektronowych.</p><p>Punkt wyjścia: Neutralny kobalcie (Co I) — metal przejściowym, z otwartą powłoką 3d.</p><p>Dane wejściowe: baza linii atomowych Kurucza - eksperymentalnie zmierzone i półempiryczne poziomy dla praktycznie wszystkich pierwiastków istotnych astrofizycznie.</p><p>Idea: Zamiast podawać sieci neuronowej surowe liczby kwantowe i liczyć na to, że samodzielnie odkryje stulecie fizyki atomowej, konstruujemy cechy kodujące znane struktury fizyczne: sprzężenie momentów pędów, regułę interwałów Landégo, zapełnienie powłoki d, ekranowanie jądra oraz parzystość konfiguracji. Model jest wielowarstwowym perceptronem (MLP) opartym na fizyce, którego zadaniem jest uczenie się struktury resztkowej, której proste reguły nie uchwytują. Docelowa dokładność wynosi ~1 cm⁻¹, co jest porównywalne z precyzją leżących u podstaw pomiarów eksperymentalnych.</p><p>Raport dokumentuje zestaw cech i jego statystyczne właściwości dla Co I: co każda cecha oznacza fizycznie, dlaczego pomaga modelowi, jak cechy są ze sobą powiązane (współliniowość) oraz jak informacyjna jest każda z nich dla wartości docelowej energii. Celem jest uczynienie wyborów inżynierskich przejrzystymi dla spektroskopistów. Model ma uzupełniać, a nie zastępować, półempiryczne obliczenia kodem Cowana: oferuje szybkie, oparte na danych szacunki mogące wskazywać wartości odstające i wypełniać luki, podczas gdy kod Cowana pozostaje odniesieniem do rygorystycznych obliczeń struktury atomowej.</p></div>
+<aside class='glance'><h3>At a glance</h3>
+<div class='g-num'>363</div><div class='g-lbl'>energy levels</div>
+<div class='g-num'>32</div><div class='g-lbl'>engineered features</div>
+<div class='g-num'>~1 cm⁻¹</div><div class='g-lbl'>target accuracy</div>
+<div class='g-num'>Co</div><div class='g-lbl'>element(s) · Kurucz</div>
+</aside></div></section>
+<section id='dataset'><h2>2 · Dataset Overview</h2>
+<div class='card-grid'>
+<div class='dcard'><div class='dc-t'>Total levels</div><div class='dc-v'>363</div><div class='dc-s'>rows in the Co I dataset</div></div>
+<div class='dcard'><div class='dc-t'>With observed g<sub>J</sub></div><div class='dc-v'>270 (74.4%)</div><div class='dc-s'>Landé g-factor measured</div></div>
+<div class='dcard'><div class='dc-t'>Term known</div><div class='dc-v'>363</div><div class='dc-s'>confirmed LS term assignment</div></div>
+<div class='dcard'><div class='dc-t'>Parity split</div><div class='dc-v'>139 even / 224 odd</div><div class='dc-s'>even vs odd configurations</div></div>
+<div class='dcard'><div class='dc-t'>Energy range</div><div class='dc-v'>0 – 60,262 cm⁻¹</div><div class='dc-s'>lowest to highest level</div></div>
+<div class='dcard'><div class='dc-t'>Top 3d sub-terms</div><div class='dc-v'>4F&nbsp;(141), 3F&nbsp;(82), 4P&nbsp;(34), 2G&nbsp;(21), 2D&nbsp;(18)</div><div class='dc-s'>most frequent comp1 terms</div></div>
+</div>
+<div class='card'><h3>Configuration complexity</h3><div class='doughnut-wrap'><canvas id='complexityChart'></canvas></div></div>
+<div class='note'><p>Powyższy schemat pokazuje udział w bazie danych konfiguracji z różną liczbą termów wewnętrznych, np.: 1 komponent: 3d9 - całkowity term: (2D); 2 komponenty: 3d8(3F)6s(2S) - całkowity term: (4F); 3 komponenty, subterm: 3d7(4F)4s(2S)4d(2D),(1D) - całkowity term: (4D)</p><p>Uwaga dotycząca interpretacji wyników wzajemnej informacji i ważności cech poniżej: niskie wyniki dla poszczególnych cech są oczekiwane, nie są oznaką niepowodzenia. Dla atomów alkalicznych jedna cecha Rydberga (1/n*²) przewiduje ponad 99% wariancji energii, więc jedna cecha dominuje ze znaczną przewagą. Kobalt jest zasadniczo inny — jego struktura energetyczna jest autentycznie wielowymiarowa, wynikiem kilku porównywalnych oddziaływań (odpychanie elektron–elektron, sprzężenie spin–orbita, mieszanie konfiguracji) o zbliżonej skali. Żadna pojedyncza cecha nie dominuje i właśnie dlatego model uczenia maszynowego, który może łączyć wiele słabych predyktorów w sposób nieliniowy, jest tu właściwym narzędziem. Wyniki przewidywań w Sekcji 7 pokazują, co pełny zestaw cech osiąga w kombinacji.</p></div>
+</section>
+<section id='catalogue'><h2>3 · Feature Catalogue</h2>
+<div class='group' style='--gc:#475569'>
+<div class='group-head' style='border-left-color:#475569'><h3>Cechy bazowe — kodowanie konfiguracji i liczby kwantowe</h3></div>
+<div class='feat-cards'>
+<div class='fcard'>
+<div class='fc-name'><code>val_e1_n / val_e2_n / val_e3_n / val_e4_n / val_e5_n / val_e6_n / val_e7_n / val_e8_n / val_e9_n</code><span class='fc-disp'>val_eᵢ_n — główne liczby kwantowe (n) slotów walencyjnych</span></div>
+<div class='eqn'>val_e<sub>i</sub>_n = n<sub>i</sub> &nbsp;&nbsp;&nbsp;&nbsp; (i = 1, ..., 9)</div>
+<div class='phys'><p>Kodowanie konfiguracji elektronowej w postaci stałej liczby „slotów” walencyjnych. Każdy slot przechowuje główną liczbę kwantową n jednego elektronu walencyjnego. Sloty są uporządkowane regułą Madelunga, a numeracja jest odwrócona: val_e1 to elektron najbardziej zewnętrzny, val_e9 — najgłębszy z uwzględnionych (max_valence = 9 dla Co I). Niewykorzystane sloty są dopełniane zerami z przodu; wartość 0 oznacza brak elektronu w danym slocie.</p></div>
+<div class='why'><span class='why-tag'>Why this feature?</span><p>Daje modelowi pełną, jawną reprezentację konfiguracji walencyjnej o stałej długości, niezależną od liczby zajętych orbitali. Dla Co I realnie zmienne są jedynie sloty zewnętrzne (1, 8, 9) — pozostałe są stałe i odfiltrowywane przed treningiem.</p></div>
+<div class='ref'>Reguła Madelunga; konwencja kodowania projektu (preprocess_atomic.py)</div>
+</div>
+<div class='fcard'>
+<div class='fc-name'><code>val_e1_l / val_e2_l / val_e3_l / val_e4_l / val_e5_l / val_e6_l / val_e7_l / val_e8_l / val_e9_l</code><span class='fc-disp'>val_eᵢ_l — orbitalne liczby kwantowe (ℓ) slotów walencyjnych</span></div>
+<div class='eqn'>val_e<sub>i</sub>_l = ℓ<sub>i</sub> &nbsp;&nbsp;&nbsp;&nbsp; (s=0,  p=1,  d=2,  f=3)</div>
+<div class='phys'><p>Orbitalna liczba kwantowa ℓ elektronu w danym slocie walencyjnym, zakodowana liczbowo (s=0, p=1, d=2, f=3). Razem z val_eᵢ_n w pełni określa orbital każdego elektronu walencyjnego (np. n=3, ℓ=2 → 3d).</p></div>
+<div class='why'><span class='why-tag'>Why this feature?</span><p>Pozwala modelowi rozróżniać typy orbitali walencyjnych (np. 4s wobec 3d wobec 4p), co jest kluczowe dla parzystości i energii konfiguracji.</p></div>
+<div class='ref'>Konwencja kodowania projektu (preprocess_atomic.py)</div>
+</div>
+<div class='fcard'>
+<div class='fc-name'><code>J</code><span class='fc-disp'>J (całkowity moment pędu poziomu)</span></div>
+<div class='eqn'>J ∈ { |L - S|, ..., L + S }</div>
+<div class='phys'><p>Kwantowa liczba całkowitego momentu pędu danego poziomu — wektorowa suma całkowitego orbitalnego (L) i spinowego (S) momentu pędu, o wartościach od |L−S| do L+S. To podstawowa, „surowa” liczba kwantowa odczytana wprost z symbolu poziomu; cechy J(J+1) oraz L·S są z niej wyprowadzane.</p></div>
+<div class='why'><span class='why-tag'>Why this feature?</span><p>Bezpośrednie wejście identyfikujące konkretny poziom w obrębie multipletu i stanowiące podstawę dla pochodnych cech momentu pędu (J_sq, lande_so_term).</p></div>
+<div class='ref'>Condon &amp; Shortley, Theory of Atomic Spectra (1935)</div>
+</div>
+<div class='fcard'>
+<div class='fc-name'><code>S_qn</code><span class='fc-disp'>S_qn (całkowita liczba kwantowa spinu)</span></div>
+<div class='eqn'>S = n<sub>niespar.</sub> / 2</div>
+<div class='phys'><p>Całkowity spin poziomu (S = liczba niesparowanych elektronów / 2), wyznaczający krotność termu 2S+1. Dla Co I przyjmuje wartości takie jak 1/2, 3/2, 5/2. „Surowa” wartość, z której liczona jest cecha S(S+1).</p></div>
+<div class='why'><span class='why-tag'>Why this feature?</span><p>Podstawowa liczba kwantowa termu; wraz z L_qn definiuje term LS poziomu.</p></div>
+<div class='ref'>Reguły Hunda; Condon &amp; Shortley (1935)</div>
+</div>
+<div class='fcard'>
+<div class='fc-name'><code>L_qn</code><span class='fc-disp'>L_qn (całkowita orbitalna liczba kwantowa)</span></div>
+<div class='eqn'>L ∈ {0, 1, 2, ...}  (S, P, D, F, ...)</div>
+<div class='phys'><p>Całkowity orbitalny moment pędu poziomu, kodowany liczbowo (S=0, P=1, D=2, F=3, G=4, ...). Określa literę symbolu termu. „Surowa” wartość, z której liczona jest cecha L(L+1).</p></div>
+<div class='why'><span class='why-tag'>Why this feature?</span><p>Podstawowa liczba kwantowa termu; wraz z S_qn definiuje term LS poziomu.</p></div>
+<div class='ref'>Condon &amp; Shortley, Theory of Atomic Spectra (1935)</div>
+</div>
+<div class='fcard'>
+<div class='fc-name'><code>max_principal_n</code><span class='fc-disp'>max_principal_n (najwyższe zajęte n)</span></div>
+<div class='eqn'>max_principal_n = max(n<sub>i</sub>)</div>
+<div class='phys'><p>Najwyższa główna liczba kwantowa n spośród wszystkich zajętych orbitali w konfiguracji. Wskazuje, jak „wysoko” sięga wzbudzenie elektronowe (np. obecność elektronów 4s, 4p, 5s).</p></div>
+<div class='why'><span class='why-tag'>Why this feature?</span><p>Zwięzły wskaźnik stopnia wzbudzenia konfiguracji; pomaga odróżnić konfiguracje rdzeniowe od wysoko wzbudzonych.</p></div>
+<div class='ref'>Cecha pochodna (preprocess_atomic.py)</div>
+</div>
+<div class='fcard'>
+<div class='fc-name'><code>unpaired_electrons</code><span class='fc-disp'>unpaired_electrons (liczba niesparowanych elektronów)</span></div>
+<div class='eqn'>n<sub>niespar.</sub> = 2S</div>
+<div class='phys'><p>Liczba niesparowanych elektronów w konfiguracji, równa 2S. Bezpośrednio powiązana ze spinem i momentem magnetycznym atomu (dla Co I 3d⁷ wynosi 3).</p></div>
+<div class='why'><span class='why-tag'>Why this feature?</span><p>Jawne, całkowitoliczbowe kodowanie spinu, komplementarne wobec S_qn i S(S+1); ułatwia modelowi uchwycenie reguł Hunda.</p></div>
+<div class='ref'>Reguły Hunda</div>
+</div>
+</div></div>
+<div class='group' style='--gc:#2563eb'>
+<div class='group-head' style='border-left-color:#2563eb'><h3>Moment pędu — sprzężenie spin–orbita (reguła interwałów Landégo)</h3></div>
+<div class='feat-cards'>
+<div class='fcard'>
+<div class='fc-name'><code>J_sq</code><span class='fc-disp'>J(J+1)</span></div>
+<div class='eqn'>J<sub>sq</sub> = J(J+1)</div>
+<div class='phys'><p>Kwadrat kwantowej liczby całkowitego momentu pędu J, w postaci wymaganej przez mechanikę kwantową. J jest sumą wektorową całkowitego orbitalnego (L) i spinowego (S) momentu pędu.</p></div>
+<div class='why'><span class='why-tag'>Why this feature?</span><p>Wkład energetyczny sprzężenia spin–orbita jest proporcjonalny do J(J+1), a nie do J — podanie J² bezpośrednio sprawia, że ta zależność jest liniowa dla modelu, zamiast wymagać od niego uczenia się potęgowania.</p></div>
+<div class='ref'>Condon &amp; Shortley, Theory of Atomic Spectra (1935)</div>
+</div>
+<div class='fcard'>
+<div class='fc-name'><code>L_sq</code><span class='fc-disp'>L(L+1)</span></div>
+<div class='eqn'>L<sub>sq</sub> = L(L+1)</div>
+<div class='phys'><p>Kwadrat całkowitego orbitalnego momentu pędu L. L koduje zbiorowy ruch orbitalny wszystkich elektronów, zdefiniowany przez literę symbolu termowego (S=0, P=1, D=2, F=3, G=4, ...).</p></div>
+<div class='why'><span class='why-tag'>Why this feature?</span><p>Wymagane razem z J(J+1) i S(S+1) do wyznaczenia L·S (iloczynu skalarnego spin–orbita) jako cechy liniowej.</p></div>
+<div class='ref'>Condon &amp; Shortley, Theory of Atomic Spectra (1935)</div>
+</div>
+<div class='fcard'>
+<div class='fc-name'><code>S_sq</code><span class='fc-disp'>S(S+1)</span></div>
+<div class='eqn'>S<sub>sq</sub> = S(S+1)</div>
+<div class='phys'><p>Kwadrat całkowitego spinu S. S zlicza niesparowane elektrony: S = n_niesparowanych / 2. Dla Co I 3d⁷ trzy niesparowane elektrony dają S = 3/2, więc S(S+1) = 15/4.</p></div>
+<div class='why'><span class='why-tag'>Why this feature?</span><p>Wymagane do wyznaczenia L·S. Koduje też krotność (2S+1) termu, która określa, ile poziomów J istnieje w jego obrębie.</p></div>
+<div class='ref'>Condon &amp; Shortley, Theory of Atomic Spectra (1935)</div>
+</div>
+<div class='fcard'>
+<div class='fc-name'><code>lande_so_term</code><span class='fc-disp'>L·S (iloczyn skalarny spin–orbita)</span></div>
+<div class='eqn'>lande_so_term = J(J+1) - L(L+1) - S(S+1)</div>
+<div class='phys'><p>Iloczyn skalarny wektorów orbitalnego i spinowego momentu pędu. Mierzy geometryczne wyrównanie L i S: dodatni, gdy wskazują ten sam kierunek (duże J), ujemny, gdy są przeciwne (małe J). Wartość ta bezpośrednio wyznacza rozszczepienie energetyczne w obrębie multipletu (reguła interwałów Landégo).</p></div>
+<div class='why'><span class='why-tag'>Why this feature?</span><p>Najbardziej bezpośrednie kodowanie położenia poziomu w obrębie swojego multipletu. Bez tej cechy model musiałby odkryć regułę Landégo pośrednio z oddzielnych wartości J, L, S.</p></div>
+<div class='ref'>Landé (1923); Cowan, Theory of Atomic Structure and Spectra (1981)</div>
+</div>
+<div class='fcard'>
+<div class='fc-name'><code>E_so_estimate</code><span class='fc-disp'>ζ · L·S / 2 (szacunek energii spin–orbita)</span></div>
+<div class='eqn'>E<sub>so</sub> = (ζ<sub>3d</sub>/2) × [J(J+1) - L(L+1) - S(S+1)]</div>
+<div class='phys'><p>Fizyczne oszacowanie wkładu energetycznego sprzężenia spin–orbita w cm⁻¹. ζ₃d = 515 cm⁻¹ to stała sprzężenia spin–orbita dla powłoki 3d Co I, skalująca geometryczne wyrównanie do fizycznych jednostek energii.</p></div>
+<div class='why'><span class='why-tag'>Why this feature?</span><p>Dostarcza modelowi skalibrowane oszacowanie skali energii rozszczepienia struktury subtelnej, analogicznie do przewidywania Rydberga stosowanego dla atomów alkalicznych.</p></div>
+<div class='ref'>Cowan (1981); wartość ζ z bazy danych Kurucza</div>
+</div>
+<div class='fcard'>
+<div class='fc-name'><code>zeta_3d</code><span class='fc-disp'>ζ₃d (stała sprzężenia spin–orbita)</span></div>
+<div class='eqn'>ζ<sub>3d</sub> ≈ 515  cm<sup>-1</sup>  dla Co I</div>
+<div class='phys'><p>Stała charakterystyczna dla pierwiastka, mierząca siłę oddziaływania spinu elektronu 3d z jego własnym ruchem orbitalnym. Fizycznie wynika z pola magnetycznego odczuwanego przez elektron w jego własnym układzie odniesienia, gdy jądro krąży wokół niego. Skaluje się w przybliżeniu jak Z_eff⁴/n³.</p></div>
+<div class='why'><span class='why-tag'>Why this feature?</span><p>Stała w obrębie Co I; staje się cechą rozróżniającą przy trenowaniu na wielu pierwiastkach (Fe: ~410 cm⁻¹, Ni: ~630 cm⁻¹).</p></div>
+<div class='ref'>Cowan (1981), Tabela 16-1</div>
+</div>
+</div></div>
+<div class='group' style='--gc:#16a34a'>
+<div class='group-head' style='border-left-color:#16a34a'><h3>Struktura zapełnienia powłoki d</h3></div>
+<div class='feat-cards'>
+<div class='fcard'>
+<div class='fc-name'><code>n_3d</code><span class='fc-disp'>n₃d (liczba elektronów 3d)</span></div>
+<div class='eqn'>n<sub>3d</sub> ∈ {0, 1, ..., 10}</div>
+<div class='phys'><p>Liczba elektronów zajmujących podpowłokę 3d. Dla konfiguracji Co I wynosi od 7 (stan podstawowy: 3d⁷4s²) do 9 (3d⁹). Wyznacza skalę całkowitej energii odpychania elektron–elektron.</p></div>
+<div class='why'><span class='why-tag'>Why this feature?</span><p>Bezpośrednio koduje dominujący czynnik różnic energii na poziomie konfiguracji; ukryty implicite w kolumnach obsadzeń orbitalnych, ale tu uwypuklony.</p></div>
+<div class='ref'>Hund (1925); Griffiths, Introduction to Quantum Mechanics</div>
+</div>
+<div class='fcard'>
+<div class='fc-name'><code>d_holes</code><span class='fc-disp'>d_holes = 10 − n₃d</span></div>
+<div class='eqn'>d<sub>holes</sub> = 10 - n<sub>3d</sub></div>
+<div class='phys'><p>Liczba pustych miejsc w podpowłoce 3d. Na mocy symetrii cząstka–dziura widmo energetyczne konfiguracji d^n odzwierciedla d^(10-n), więc d⁷ (3 dziury) i d³ (3 elektrony) mają tę samą strukturę matematyczną.</p></div>
+<div class='why'><span class='why-tag'>Why this feature?</span><p>Pozwala modelowi wykorzystać symetrię cząstka–dziura między pierwszą a drugą połową powłoki d, której nauczenie się empiryczne wymagałoby dwukrotnie więcej danych.</p></div>
+<div class='ref'>Judd (1963), Operator Techniques in Atomic Spectroscopy</div>
+</div>
+<div class='fcard'>
+<div class='fc-name'><code>d_from_half</code><span class='fc-disp'>d_excess = |n₃d − 5|</span></div>
+<div class='eqn'>d<sub>from_half</sub> = |n<sub>3d</sub> - 5|</div>
+<div class='phys'><p>Odległość od konfiguracji półzapełnionej (d⁵). Każdy elektron dodany powyżej powłoki półzapełnionej musi się sparować z istniejącym elektronem kosztem energii parowania, która w przybliżeniu skaluje się z tą odległością.</p></div>
+<div class='why'><span class='why-tag'>Why this feature?</span><p>Koduje koszt energii parowania — gładki, w przybliżeniu liniowy wskaźnik dodatkowej energii odpychania w drugiej połowie powłoki.</p></div>
+<div class='ref'>Slater (1930); reguły Hunda</div>
+</div>
+<div class='fcard'>
+<div class='fc-name'><code>is_half_filled</code><span class='fc-disp'>is_half_filled (flaga binarna)</span></div>
+<div class='eqn'>is_half_filled = <b>1</b>[n<sub>3d</sub> = 5]</div>
+<div class='phys'><p>Wskaźnik binarny dla konfiguracji półzapełnionej d⁵ (Mn dla atomów neutralnych). To szczególne ułożenie maksymalizuje całkowity spin S zgodnie z pierwszą regułą Hunda, tworząc nieciągłość stabilności, która nie mieści się w gładkim trendzie sąsiednich konfiguracji.</p></div>
+<div class='why'><span class='why-tag'>Why this feature?</span><p>Bez tej flagi model musiałby odkryć ostrą nieliniowość dokładnie dla n₃d=5 na podstawie ograniczonych danych. Flaga dostarcza jej bezpośrednio.</p></div>
+<div class='ref'>Hund (1925); Cotton, Chemical Applications of Group Theory</div>
+</div>
+</div></div>
+<div class='group' style='--gc:#9333ea'>
+<div class='group-head' style='border-left-color:#9333ea'><h3>Efektywna liczba atomowa (ekranowanie Slatera)</h3></div>
+<div class='feat-cards'>
+<div class='fcard'>
+<div class='fc-name'><code>Z_eff</code><span class='fc-disp'>Z_eff (efektywna liczba atomowa)</span></div>
+<div class='eqn'>Z<sub>eff</sub> = Z - σ, &nbsp;&nbsp;&nbsp;&nbsp; σ = 0.35(n<sub>3d</sub>-1) + 0.85 × 8 + 1.00 × 10</div>
+<div class='phys'><p>Efektywna liczba protonów odczuwana przez elektron walencyjny 3d po częściowym ekranowaniu przez elektrony wewnętrzne. Elektrony wewnętrzne nie znoszą jądra idealnie, ponieważ funkcje falowe elektronów walencyjnych przenikają do wewnątrz. Dla Co 3d⁷: Z_eff ≈ 8,10.</p></div>
+<div class='why'><span class='why-tag'>Why this feature?</span><p>Wyznacza ogólną skalę energii odpychania elektron–elektron, będącego dominującym wkładem do różnic energii na poziomie konfiguracji. Zmienia się z n₃d: 3d⁷→8,10, 3d⁸→7,75, 3d⁹→7,40.</p></div>
+<div class='ref'>Slater (1930), Phys. Rev. 36, 57</div>
+</div>
+<div class='fcard'>
+<div class='fc-name'><code>Z_eff_sq</code><span class='fc-disp'>Z_eff² (kwadrat efektywnej liczby atomowej)</span></div>
+<div class='eqn'>Z<sub>eff_sq</sub> = Z<sub>eff</sub><sup>2</sup></div>
+<div class='phys'><p>Kwadrat efektywnej liczby atomowej. Energie odpychania elektron–elektron skalują się jak Z_eff² / ⟨r⟩, co sprawia, że człon kwadratowy jest niezbędny do uchwycenia pełnej nieliniowej zależności.</p></div>
+<div class='why'><span class='why-tag'>Why this feature?</span><p>Dostarcza modelowi bezpośrednio dominującą nieliniową skalę energii, analogicznie do zależności Z²/n² we wzorze na energię atomu wodoru.</p></div>
+<div class='ref'>Cowan (1981); Bethe &amp; Salpeter (1957)</div>
+</div>
+</div></div>
+<div class='group' style='--gc:#dc2626'>
+<div class='group-head' style='border-left-color:#dc2626'><h3>Parzystość i struktura konfiguracji</h3></div>
+<div class='feat-cards'>
+<div class='fcard'>
+<div class='fc-name'><code>parity_computed</code><span class='fc-disp'>parzystość (0=parzysta, 1=nieparzysta)</span></div>
+<div class='eqn'>parity = (Σ<sub>i</sub> n<sub>i</sub> · ℓ<sub>i</sub> )  mod  2</div>
+<div class='phys'><p>Symetria mechaniki kwantowej względem odbicia współrzędnych wszystkich elektronów przez jądro. Wyznaczona przez sumę orbitalnych liczb kwantowych ℓ wszystkich elektronów: s(ℓ=0) i d(ℓ=2) zachowują parzystość parzystą; p(ℓ=1) i f(ℓ=3) ją odwracają. Poziomy o parzystości parzystej i nieparzystej nigdy się nie mieszają — są to całkowicie odrębne układy fizyczne.</p></div>
+<div class='why'><span class='why-tag'>Why this feature?</span><p>Twarda reguła wyboru, nie miękki trend. Bez tej cechy model mógłby błędnie uczyć się zależności między poziomami o przeciwnej parzystości, które nigdy nie mogą fizycznie oddziaływać.</p></div>
+<div class='ref'>Wigner (1927); Condon &amp; Shortley (1935)</div>
+</div>
+<div class='fcard'>
+<div class='fc-name'><code>comp1_S / comp1_L</code><span class='fc-disp'>Subterm grupy 3d: S i L</span></div>
+<div class='eqn'>z  (<sup>2S+1</sup>L)  w pierwszym nawiasie ciągu konfiguracji</div>
+<div class='phys'><p>Całkowity spin i orbitalny moment pędu samej grupy elektronów 3d przed sprzężeniem z zewnętrznymi elektronami (4s, 4p). Na przykład w 3d⁷(⁴F)4s4p, comp1 = ⁴F → S=3/2, L=3. Istnieje wiele subtermsów 3d⁷ (⁴F, ⁴P, ²G, ²D, ...) o różnych energiach, dlatego informacja o subtermsach jest kluczowa.</p></div>
+<div class='why'><span class='why-tag'>Why this feature?</span><p>Dodanie cech subtermsów obniżyło MAE z ~4700 do ~1400 cm⁻¹ — największa pojedyncza poprawa w projekcie. Dwie konfiguracje różniące się jedynie subtermsem 3d mogą mieć energie różniące się o tysiące cm⁻¹.</p></div>
+<div class='ref'>Racah (1942); Cowan (1981)</div>
+</div>
+<div class='fcard'>
+<div class='fc-name'><code>comp2_S / comp2_L</code><span class='fc-disp'>Subterm drugiego składnika: S i L</span></div>
+<div class='eqn'>z  (<sup>2S+1</sup>L)  w drugim nawiasie ciągu konfiguracji</div>
+<div class='phys'><p>Spin i orbitalny moment pędu drugiego składnika sprzężenia, odczytane z drugiego nawiasu termowego ciągu konfiguracji (kolejnej grupy elektronów po grupie 3d). Obecne tylko w konfiguracjach o co najmniej dwóch składnikach (n_components ≥ 2); w pozostałych przyjmują 0.</p></div>
+<div class='why'><span class='why-tag'>Why this feature?</span><p>Rozróżnia konfiguracje wieloskładnikowe o tym samym subtermsie 3d, lecz różnym sprzężeniu kolejnych grup elektronów — źródło dalszych różnic energii.</p></div>
+<div class='ref'>Racah (1942); Cowan (1981)</div>
+</div>
+<div class='fcard'>
+<div class='fc-name'><code>comp3_S / comp3_L</code><span class='fc-disp'>Subterm trzeciego składnika: S i L</span></div>
+<div class='eqn'>z  (<sup>2S+1</sup>L)  w trzecim nawiasie ciągu konfiguracji</div>
+<div class='phys'><p>Spin i orbitalny moment pędu trzeciego składnika sprzężenia, odczytane z trzeciego nawiasu termowego. Występuje w najbardziej złożonych konfiguracjach (n_components = 3); w pozostałych przyjmują 0.</p></div>
+<div class='why'><span class='why-tag'>Why this feature?</span><p>Dopełnia opis sprzężenia dla najbardziej złożonych konfiguracji, w których trzy grupy elektronów sprzęgają się kolejno.</p></div>
+<div class='ref'>Racah (1942); Cowan (1981)</div>
+</div>
+<div class='fcard'>
+<div class='fc-name'><code>subres_S / subres_L</code><span class='fc-disp'>Subterm wypadkowy: S i L</span></div>
+<div class='eqn'>z  ,(<sup>2S+1</sup>L)  na końcu ciągu konfiguracji</div>
+<div class='phys'><p>Pośredni term sprzężenia tworzony przez dwa najbardziej zewnętrzne elektrony (np. 4s i 4p) przed ich sprzężeniem z grupą 3d. Pojawia się jako ,(³P) lub ,(¹P) w notacji NIST.</p></div>
+<div class='why'><span class='why-tag'>Why this feature?</span><p>Rozróżnia konfiguracje, które mają ten sam subterm 3d i ten sam term wypadkowy, ale inną historię pośredniego sprzężenia — a co za tym idzie, różne energie.</p></div>
+<div class='ref'>Cowan (1981), Rozdział 12</div>
+</div>
+<div class='fcard'>
+<div class='fc-name'><code>n_components</code><span class='fc-disp'>n_components (liczba składników termowych)</span></div>
+<div class='eqn'>n_components ∈ {0, 1, 2, 3}</div>
+<div class='phys'><p>Liczba nawiasów termowych (składników sprzężenia) w ciągu konfiguracji — ile kolejnych grup elektronów (3d, 4s, 4p, ...) ma jawnie podany term pośredni. 0 oznacza brak rozłożonego subterma (np. czyste 3d⁹), a 3 — najbardziej złożone sprzężenie.</p></div>
+<div class='why'><span class='why-tag'>Why this feature?</span><p>Koduje złożoność schematu sprzężenia konfiguracji i informuje model, ile pól comp*_S/L niesie realną informację, a ile jest jedynie dopełnione zerami.</p></div>
+<div class='ref'>Cowan (1981), Rozdział 12</div>
+</div>
+<div class='fcard'>
+<div class='fc-name'><code>has_subresultant</code><span class='fc-disp'>has_subresultant (flaga subterma wypadkowego)</span></div>
+<div class='eqn'>has_subresultant = <b>1</b>[obecny  ,(<sup>2S+1</sup>L)]</div>
+<div class='phys'><p>Flaga binarna wskazująca, czy ciąg konfiguracji zawiera końcowy term wypadkowy zapisany po przecinku, np. ,(³P). Oznacza obecność pośredniego sprzężenia dwóch najbardziej zewnętrznych elektronów przed sprzężeniem z grupą 3d (zob. subres_S / subres_L).</p></div>
+<div class='why'><span class='why-tag'>Why this feature?</span><p>Mówi modelowi, czy cechy subres_S / subres_L niosą realną informację, czy są jedynie wartościami dopełniającymi — zapobiega błędnej interpretacji zer.</p></div>
+<div class='ref'>Cowan (1981), Rozdział 12</div>
+</div>
+</div></div>
+</section>
+<section id='stats'><h2>4 · Feature Statistics</h2>
+<div class='desc'><p>Tabela przedstawia podstawowe statystyki każdej cechy wejściowej w zbiorze danych Co I. 'n_unique' podaje liczbę odrębnych wartości przyjmowanych przez daną cechę — cechy z n_unique=1 są stałe i nie niosą żadnej informacji dla modelu. 'std' (odchylenie standardowe) mierzy rozproszenie; bardzo małe std w stosunku do średniej sugeruje, że cecha może być prawie stała dla tego pierwiastka.</p></div>
+<div class='table-wrap'><table class='sortable' id='statsTable'><thead><tr>
+<th onclick='sortTable("statsTable", this)'>feature</th>
+<th onclick='sortTable("statsTable", this)'>count</th>
+<th onclick='sortTable("statsTable", this)'>n_unique</th>
+<th onclick='sortTable("statsTable", this)'>mean</th>
+<th onclick='sortTable("statsTable", this)'>std</th>
+<th onclick='sortTable("statsTable", this)'>min</th>
+<th onclick='sortTable("statsTable", this)'>max</th>
+</tr></thead><tbody>
+<tr>
+<td data-v='val_e1_n'>val_e1_n</td>
+<td data-v='363'>363</td>
+<td data-v='4'>4</td>
+<td data-v='4.1597796143250685'>4.16</td>
+<td data-v='0.6100737713953963'>0.6101</td>
+<td data-v='3.0'>3</td>
+<td data-v='6.0'>6</td>
+</tr>
+<tr>
+<td data-v='val_e1_l'>val_e1_l</td>
+<td data-v='363'>363</td>
+<td data-v='3'>3</td>
+<td data-v='1.2011019283746556'>1.201</td>
+<td data-v='0.5860240581786953'>0.586</td>
+<td data-v='0.0'>0</td>
+<td data-v='2.0'>2</td>
+</tr>
+<tr>
+<td data-v='val_e8_n'>val_e8_n</td>
+<td data-v='363'>363</td>
+<td data-v='2'>2</td>
+<td data-v='3.041322314049587'>3.041</td>
+<td data-v='0.19930934124178074'>0.1993</td>
+<td data-v='3.0'>3</td>
+<td data-v='4.0'>4</td>
+</tr>
+<tr>
+<td data-v='val_e8_l'>val_e8_l</td>
+<td data-v='363'>363</td>
+<td data-v='2'>2</td>
+<td data-v='1.9173553719008265'>1.917</td>
+<td data-v='0.3986186824835614'>0.3986</td>
+<td data-v='0.0'>0</td>
+<td data-v='2.0'>2</td>
+</tr>
+<tr>
+<td data-v='val_e9_n'>val_e9_n</td>
+<td data-v='363'>363</td>
+<td data-v='2'>2</td>
+<td data-v='3.724517906336088'>3.725</td>
+<td data-v='0.44737352184572027'>0.4474</td>
+<td data-v='3.0'>3</td>
+<td data-v='4.0'>4</td>
+</tr>
+<tr>
+<td data-v='val_e9_l'>val_e9_l</td>
+<td data-v='363'>363</td>
+<td data-v='2'>2</td>
+<td data-v='0.5509641873278237'>0.551</td>
+<td data-v='0.8947470436914405'>0.8947</td>
+<td data-v='0.0'>0</td>
+<td data-v='2.0'>2</td>
+</tr>
+<tr>
+<td data-v='J'>J</td>
+<td data-v='363'>363</td>
+<td data-v='8'>8</td>
+<td data-v='2.9628099173553717'>2.963</td>
+<td data-v='1.4849595246119096'>1.485</td>
+<td data-v='0.5'>0.5</td>
+<td data-v='7.5'>7.5</td>
+</tr>
+<tr>
+<td data-v='S_qn'>S_qn</td>
+<td data-v='363'>363</td>
+<td data-v='3'>3</td>
+<td data-v='1.4449035812672177'>1.445</td>
+<td data-v='0.6990484290429098'>0.699</td>
+<td data-v='0.5'>0.5</td>
+<td data-v='2.5'>2.5</td>
+</tr>
+<tr>
+<td data-v='L_qn'>L_qn</td>
+<td data-v='363'>363</td>
+<td data-v='7'>7</td>
+<td data-v='2.8181818181818183'>2.818</td>
+<td data-v='1.259220139259225'>1.259</td>
+<td data-v='0.0'>0</td>
+<td data-v='6.0'>6</td>
+</tr>
+<tr>
+<td data-v='max_principal_n'>max_principal_n</td>
+<td data-v='363'>363</td>
+<td data-v='4'>4</td>
+<td data-v='4.242424242424242'>4.242</td>
+<td data-v='0.505949866128049'>0.5059</td>
+<td data-v='3.0'>3</td>
+<td data-v='6.0'>6</td>
+</tr>
+<tr>
+<td data-v='unpaired_electrons'>unpaired_electrons</td>
+<td data-v='363'>363</td>
+<td data-v='3'>3</td>
+<td data-v='2.8898071625344355'>2.89</td>
+<td data-v='1.3980968580858195'>1.398</td>
+<td data-v='1.0'>1</td>
+<td data-v='5.0'>5</td>
+</tr>
+<tr>
+<td data-v='J_sq'>J_sq</td>
+<td data-v='363'>363</td>
+<td data-v='8'>8</td>
+<td data-v='13.940082644628099'>13.94</td>
+<td data-v='11.028577180853159'>11.03</td>
+<td data-v='0.75'>0.75</td>
+<td data-v='63.75'>63.75</td>
+</tr>
+<tr>
+<td data-v='L_sq'>L_sq</td>
+<td data-v='363'>363</td>
+<td data-v='7'>7</td>
+<td data-v='12.341597796143251'>12.34</td>
+<td data-v='8.623115836039958'>8.623</td>
+<td data-v='0.0'>0</td>
+<td data-v='42.0'>42</td>
+</tr>
+<tr>
+<td data-v='S_sq'>S_sq</td>
+<td data-v='363'>363</td>
+<td data-v='3'>3</td>
+<td data-v='4.0199724517906334'>4.02</td>
+<td data-v='2.8007214440164887'>2.801</td>
+<td data-v='0.75'>0.75</td>
+<td data-v='8.75'>8.75</td>
+</tr>
+<tr>
+<td data-v='lande_so_term'>lande_so_term</td>
+<td data-v='363'>363</td>
+<td data-v='36'>36</td>
+<td data-v='-2.4214876033057853'>-2.421</td>
+<td data-v='8.184426728540362'>8.184</td>
+<td data-v='-30.0'>-30</td>
+<td data-v='25.0'>25</td>
+</tr>
+<tr>
+<td data-v='n_3d'>n_3d</td>
+<td data-v='363'>363</td>
+<td data-v='3'>3</td>
+<td data-v='7.322314049586777'>7.322</td>
+<td data-v='0.47966740375751843'>0.4797</td>
+<td data-v='7.0'>7</td>
+<td data-v='9.0'>9</td>
+</tr>
+<tr>
+<td data-v='d_holes'>d_holes</td>
+<td data-v='363'>363</td>
+<td data-v='3'>3</td>
+<td data-v='2.677685950413223'>2.678</td>
+<td data-v='0.47966740375751843'>0.4797</td>
+<td data-v='1.0'>1</td>
+<td data-v='3.0'>3</td>
+</tr>
+<tr>
+<td data-v='d_from_half'>d_from_half</td>
+<td data-v='363'>363</td>
+<td data-v='3'>3</td>
+<td data-v='2.322314049586777'>2.322</td>
+<td data-v='0.47966740375751843'>0.4797</td>
+<td data-v='2.0'>2</td>
+<td data-v='4.0'>4</td>
+</tr>
+<tr>
+<td data-v='Z_eff'>Z_eff</td>
+<td data-v='363'>363</td>
+<td data-v='3'>3</td>
+<td data-v='7.987190082644629'>7.987</td>
+<td data-v='0.16788359131513214'>0.1679</td>
+<td data-v='7.399999999999999'>7.4</td>
+<td data-v='8.100000000000001'>8.1</td>
+</tr>
+<tr>
+<td data-v='Z_eff_sq'>Z_eff_sq</td>
+<td data-v='363'>363</td>
+<td data-v='3'>3</td>
+<td data-v='63.823312672176314'>63.82</td>
+<td data-v='2.656278459847138'>2.656</td>
+<td data-v='54.75999999999998'>54.76</td>
+<td data-v='65.61000000000003'>65.61</td>
+</tr>
+<tr>
+<td data-v='E_so_estimate'>E_so_estimate</td>
+<td data-v='363'>363</td>
+<td data-v='36'>36</td>
+<td data-v='-623.5330578512396'>-623.5</td>
+<td data-v='2107.489882599143'>2107</td>
+<td data-v='-7725.0'>-7725</td>
+<td data-v='6437.5'>6438</td>
+</tr>
+<tr>
+<td data-v='parity_computed'>parity_computed</td>
+<td data-v='363'>363</td>
+<td data-v='2'>2</td>
+<td data-v='0.6170798898071626'>0.6171</td>
+<td data-v='0.4867700078695418'>0.4868</td>
+<td data-v='0.0'>0</td>
+<td data-v='1.0'>1</td>
+</tr>
+<tr>
+<td data-v='comp1_S'>comp1_S</td>
+<td data-v='363'>363</td>
+<td data-v='4'>4</td>
+<td data-v='1.0881542699724518'>1.088</td>
+<td data-v='0.46471955352432676'>0.4647</td>
+<td data-v='0.0'>0</td>
+<td data-v='1.5'>1.5</td>
+</tr>
+<tr>
+<td data-v='comp1_L'>comp1_L</td>
+<td data-v='363'>363</td>
+<td data-v='6'>6</td>
+<td data-v='2.724517906336088'>2.725</td>
+<td data-v='1.0170532000318626'>1.017</td>
+<td data-v='0.0'>0</td>
+<td data-v='5.0'>5</td>
+</tr>
+<tr>
+<td data-v='comp2_S'>comp2_S</td>
+<td data-v='363'>363</td>
+<td data-v='2'>2</td>
+<td data-v='0.47107438016528924'>0.4711</td>
+<td data-v='0.11689208547065227'>0.1169</td>
+<td data-v='0.0'>0</td>
+<td data-v='0.5'>0.5</td>
+</tr>
+<tr>
+<td data-v='comp2_L'>comp2_L</td>
+<td data-v='363'>363</td>
+<td data-v='3'>3</td>
+<td data-v='0.30303030303030304'>0.303</td>
+<td data-v='0.6053779849020375'>0.6054</td>
+<td data-v='0.0'>0</td>
+<td data-v='2.0'>2</td>
+</tr>
+<tr>
+<td data-v='comp3_S'>comp3_S</td>
+<td data-v='363'>363</td>
+<td data-v='2'>2</td>
+<td data-v='0.3209366391184573'>0.3209</td>
+<td data-v='0.2400557114361022'>0.2401</td>
+<td data-v='0.0'>0</td>
+<td data-v='0.5'>0.5</td>
+</tr>
+<tr>
+<td data-v='comp3_L'>comp3_L</td>
+<td data-v='363'>363</td>
+<td data-v='3'>3</td>
+<td data-v='0.699724517906336'>0.6997</td>
+<td data-v='0.6653831456610607'>0.6654</td>
+<td data-v='0.0'>0</td>
+<td data-v='2.0'>2</td>
+</tr>
+<tr>
+<td data-v='subres_S'>subres_S</td>
+<td data-v='363'>363</td>
+<td data-v='2'>2</td>
+<td data-v='0.5454545454545454'>0.5455</td>
+<td data-v='0.49861687148590017'>0.4986</td>
+<td data-v='0.0'>0</td>
+<td data-v='1.0'>1</td>
+</tr>
+<tr>
+<td data-v='subres_L'>subres_L</td>
+<td data-v='363'>363</td>
+<td data-v='3'>3</td>
+<td data-v='0.699724517906336'>0.6997</td>
+<td data-v='0.6653831456610607'>0.6654</td>
+<td data-v='0.0'>0</td>
+<td data-v='2.0'>2</td>
+</tr>
+<tr>
+<td data-v='n_components'>n_components</td>
+<td data-v='363'>363</td>
+<td data-v='4'>4</td>
+<td data-v='2.6198347107438016'>2.62</td>
+<td data-v='0.5399436999570675'>0.5399</td>
+<td data-v='0.0'>0</td>
+<td data-v='3.0'>3</td>
+</tr>
+<tr>
+<td data-v='has_subresultant'>has_subresultant</td>
+<td data-v='363'>363</td>
+<td data-v='2'>2</td>
+<td data-v='0.6418732782369146'>0.6419</td>
+<td data-v='0.4801114228722044'>0.4801</td>
+<td data-v='0.0'>0</td>
+<td data-v='1.0'>1</td>
+</tr>
+</tbody></table></div></section>
+<section id='collinearity'><h2>5 · Collinearity Analysis</h2>
+<div class='desc'><p>Mapa cieplna przedstawia współczynnik korelacji Pearsona między każdą parą cech. Wartości bliskie +1 (ciemnoczerwony) oznaczają, że obie cechy rosną razem; wartości bliskie -1 (ciemnoniebieski) oznaczają, że jedna rośnie, gdy druga maleje; wartości bliskie 0 (biały) oznaczają brak związku. Cechy z |r| &gt; 0,95 są poniżej oznaczone jako potencjalnie redundantne — zachowanie obu nie dostarcza modelowi dodatkowej informacji. Należy zauważyć, że wysoka korelacja w obrębie Co I może zaniknąć po dodaniu kolejnych pierwiastków, gdyż niektóre cechy zmieniają się jedynie między pierwiastkami.</p></div>
+<div class='heatmap-wrap'><table class='heatmap'><thead><tr><th></th>
+<th class='hrot'><span>val_e1_n</span></th>
+<th class='hrot'><span>val_e1_l</span></th>
+<th class='hrot'><span>val_e8_n</span></th>
+<th class='hrot'><span>val_e8_l</span></th>
+<th class='hrot'><span>val_e9_n</span></th>
+<th class='hrot'><span>val_e9_l</span></th>
+<th class='hrot'><span>J</span></th>
+<th class='hrot'><span>S_qn</span></th>
+<th class='hrot'><span>L_qn</span></th>
+<th class='hrot'><span>max_principa</span></th>
+<th class='hrot'><span>unpaired_ele</span></th>
+<th class='hrot'><span>J_sq</span></th>
+<th class='hrot'><span>L_sq</span></th>
+<th class='hrot'><span>S_sq</span></th>
+<th class='hrot'><span>lande_so_ter</span></th>
+<th class='hrot'><span>n_3d</span></th>
+<th class='hrot'><span>d_holes</span></th>
+<th class='hrot'><span>d_from_half</span></th>
+<th class='hrot'><span>Z_eff</span></th>
+<th class='hrot'><span>Z_eff_sq</span></th>
+<th class='hrot'><span>E_so_estimat</span></th>
+<th class='hrot'><span>parity_compu</span></th>
+<th class='hrot'><span>comp1_S</span></th>
+<th class='hrot'><span>comp1_L</span></th>
+<th class='hrot'><span>comp2_S</span></th>
+<th class='hrot'><span>comp2_L</span></th>
+<th class='hrot'><span>comp3_S</span></th>
+<th class='hrot'><span>comp3_L</span></th>
+<th class='hrot'><span>subres_S</span></th>
+<th class='hrot'><span>subres_L</span></th>
+<th class='hrot'><span>n_components</span></th>
+<th class='hrot'><span>has_subresul</span></th>
+</tr></thead><tbody>
+<tr><th class='hrow'>val_e1_n</th>
+<td style='background:rgb(220,38,38);color:#fff'>1.00</td>
+<td style='background:#f9fafb'></td>
+<td style='background:#f9fafb'></td>
+<td style='background:#f9fafb'></td>
+<td style='background:#f9fafb'></td>
+<td style='background:#f9fafb'></td>
+<td style='background:#f9fafb'></td>
+<td style='background:#f9fafb'></td>
+<td style='background:#f9fafb'></td>
+<td style='background:#f9fafb'></td>
+<td style='background:#f9fafb'></td>
+<td style='background:#f9fafb'></td>
+<td style='background:#f9fafb'></td>
+<td style='background:#f9fafb'></td>
+<td style='background:#f9fafb'></td>
+<td style='background:#f9fafb'></td>
+<td style='background:#f9fafb'></td>
+<td style='background:#f9fafb'></td>
+<td style='background:#f9fafb'></td>
+<td style='background:#f9fafb'></td>
+<td style='background:#f9fafb'></td>
+<td style='background:#f9fafb'></td>
+<td style='background:#f9fafb'></td>
+<td style='background:#f9fafb'></td>
+<td style='background:#f9fafb'></td>
+<td style='background:#f9fafb'></td>
+<td style='background:#f9fafb'></td>
+<td style='background:#f9fafb'></td>
+<td style='background:#f9fafb'></td>
+<td style='background:#f9fafb'></td>
+<td style='background:#f9fafb'></td>
+<td style='background:#f9fafb'></td>
+</tr>
+<tr><th class='hrow'>val_e1_l</th>
+<td style='background:rgb(117,156,242);color:#fff'>-0.63</td>
+<td style='background:rgb(220,38,38);color:#fff'>1.00</td>
+<td style='background:#f9fafb'></td>
+<td style='background:#f9fafb'></td>
+<td style='background:#f9fafb'></td>
+<td style='background:#f9fafb'></td>
+<td style='background:#f9fafb'></td>
+<td style='background:#f9fafb'></td>
+<td style='background:#f9fafb'></td>
+<td style='background:#f9fafb'></td>
+<td style='background:#f9fafb'></td>
+<td style='background:#f9fafb'></td>
+<td style='background:#f9fafb'></td>
+<td style='background:#f9fafb'></td>
+<td style='background:#f9fafb'></td>
+<td style='background:#f9fafb'></td>
+<td style='background:#f9fafb'></td>
+<td style='background:#f9fafb'></td>
+<td style='background:#f9fafb'></td>
+<td style='background:#f9fafb'></td>
+<td style='background:#f9fafb'></td>
+<td style='background:#f9fafb'></td>
+<td style='background:#f9fafb'></td>
+<td style='background:#f9fafb'></td>
+<td style='background:#f9fafb'></td>
+<td style='background:#f9fafb'></td>
+<td style='background:#f9fafb'></td>
+<td style='background:#f9fafb'></td>
+<td style='background:#f9fafb'></td>
+<td style='background:#f9fafb'></td>
+<td style='background:#f9fafb'></td>
+<td style='background:#f9fafb'></td>
+</tr>
+<tr><th class='hrow'>val_e8_n</th>
+<td style='background:rgb(168,193,247);color:#111'>-0.40</td>
+<td style='background:rgb(245,193,193);color:#111'>0.28</td>
+<td style='background:rgb(220,38,38);color:#fff'>1.00</td>
+<td style='background:#f9fafb'></td>
+<td style='background:#f9fafb'></td>
+<td style='background:#f9fafb'></td>
+<td style='background:#f9fafb'></td>
+<td style='background:#f9fafb'></td>
+<td style='background:#f9fafb'></td>
+<td style='background:#f9fafb'></td>
+<td style='background:#f9fafb'></td>
+<td style='background:#f9fafb'></td>
+<td style='background:#f9fafb'></td>
+<td style='background:#f9fafb'></td>
+<td style='background:#f9fafb'></td>
+<td style='background:#f9fafb'></td>
+<td style='background:#f9fafb'></td>
+<td style='background:#f9fafb'></td>
+<td style='background:#f9fafb'></td>
+<td style='background:#f9fafb'></td>
+<td style='background:#f9fafb'></td>
+<td style='background:#f9fafb'></td>
+<td style='background:#f9fafb'></td>
+<td style='background:#f9fafb'></td>
+<td style='background:#f9fafb'></td>
+<td style='background:#f9fafb'></td>
+<td style='background:#f9fafb'></td>
+<td style='background:#f9fafb'></td>
+<td style='background:#f9fafb'></td>
+<td style='background:#f9fafb'></td>
+<td style='background:#f9fafb'></td>
+<td style='background:#f9fafb'></td>
+</tr>
+<tr><th class='hrow'>val_e8_l</th>
+<td style='background:rgb(241,169,169);color:#111'>0.40</td>
+<td style='background:rgb(193,210,249);color:#111'>-0.28</td>
+<td style='background:rgb(37,99,235);color:#fff'>-1.00</td>
+<td style='background:rgb(220,38,38);color:#fff'>1.00</td>
+<td style='background:#f9fafb'></td>
+<td style='background:#f9fafb'></td>
+<td style='background:#f9fafb'></td>
+<td style='background:#f9fafb'></td>
+<td style='background:#f9fafb'></td>
+<td style='background:#f9fafb'></td>
+<td style='background:#f9fafb'></td>
+<td style='background:#f9fafb'></td>
+<td style='background:#f9fafb'></td>
+<td style='background:#f9fafb'></td>
+<td style='background:#f9fafb'></td>
+<td style='background:#f9fafb'></td>
+<td style='background:#f9fafb'></td>
+<td style='background:#f9fafb'></td>
+<td style='background:#f9fafb'></td>
+<td style='background:#f9fafb'></td>
+<td style='background:#f9fafb'></td>
+<td style='background:#f9fafb'></td>
+<td style='background:#f9fafb'></td>
+<td style='background:#f9fafb'></td>
+<td style='background:#f9fafb'></td>
+<td style='background:#f9fafb'></td>
+<td style='background:#f9fafb'></td>
+<td style='background:#f9fafb'></td>
+<td style='background:#f9fafb'></td>
+<td style='background:#f9fafb'></td>
+<td style='background:#f9fafb'></td>
+<td style='background:#f9fafb'></td>
+</tr>
+<tr><th class='hrow'>val_e9_n</th>
+<td style='background:rgb(213,224,251);color:#111'>-0.19</td>
+<td style='background:rgb(250,251,254);color:#111'>-0.02</td>
+<td style='background:rgb(250,227,227);color:#111'>0.13</td>
+<td style='background:rgb(227,235,252);color:#111'>-0.13</td>
+<td style='background:rgb(220,38,38);color:#fff'>1.00</td>
+<td style='background:#f9fafb'></td>
+<td style='background:#f9fafb'></td>
+<td style='background:#f9fafb'></td>
+<td style='background:#f9fafb'></td>
+<td style='background:#f9fafb'></td>
+<td style='background:#f9fafb'></td>
+<td style='background:#f9fafb'></td>
+<td style='background:#f9fafb'></td>
+<td style='background:#f9fafb'></td>
+<td style='background:#f9fafb'></td>
+<td style='background:#f9fafb'></td>
+<td style='background:#f9fafb'></td>
+<td style='background:#f9fafb'></td>
+<td style='background:#f9fafb'></td>
+<td style='background:#f9fafb'></td>
+<td style='background:#f9fafb'></td>
+<td style='background:#f9fafb'></td>
+<td style='background:#f9fafb'></td>
+<td style='background:#f9fafb'></td>
+<td style='background:#f9fafb'></td>
+<td style='background:#f9fafb'></td>
+<td style='background:#f9fafb'></td>
+<td style='background:#f9fafb'></td>
+<td style='background:#f9fafb'></td>
+<td style='background:#f9fafb'></td>
+<td style='background:#f9fafb'></td>
+<td style='background:#f9fafb'></td>
+</tr>
+<tr><th class='hrow'>val_e9_l</th>
+<td style='background:rgb(248,213,213);color:#111'>0.19</td>
+<td style='background:rgb(254,250,250);color:#111'>0.02</td>
+<td style='background:rgb(227,235,252);color:#111'>-0.13</td>
+<td style='background:rgb(250,227,227);color:#111'>0.13</td>
+<td style='background:rgb(37,99,235);color:#fff'>-1.00</td>
+<td style='background:rgb(220,38,38);color:#fff'>1.00</td>
+<td style='background:#f9fafb'></td>
+<td style='background:#f9fafb'></td>
+<td style='background:#f9fafb'></td>
+<td style='background:#f9fafb'></td>
+<td style='background:#f9fafb'></td>
+<td style='background:#f9fafb'></td>
+<td style='background:#f9fafb'></td>
+<td style='background:#f9fafb'></td>
+<td style='background:#f9fafb'></td>
+<td style='background:#f9fafb'></td>
+<td style='background:#f9fafb'></td>
+<td style='background:#f9fafb'></td>
+<td style='background:#f9fafb'></td>
+<td style='background:#f9fafb'></td>
+<td style='background:#f9fafb'></td>
+<td style='background:#f9fafb'></td>
+<td style='background:#f9fafb'></td>
+<td style='background:#f9fafb'></td>
+<td style='background:#f9fafb'></td>
+<td style='background:#f9fafb'></td>
+<td style='background:#f9fafb'></td>
+<td style='background:#f9fafb'></td>
+<td style='background:#f9fafb'></td>
+<td style='background:#f9fafb'></td>
+<td style='background:#f9fafb'></td>
+<td style='background:#f9fafb'></td>
+</tr>
+<tr><th class='hrow'>J</th>
+<td style='background:rgb(249,220,220);color:#111'>0.16</td>
+<td style='background:rgb(254,253,253);color:#111'>0.01</td>
+<td style='background:rgb(244,247,254);color:#111'>-0.05</td>
+<td style='background:rgb(253,244,244);color:#111'>0.05</td>
+<td style='background:rgb(253,248,248);color:#111'>0.03</td>
+<td style='background:rgb(248,250,254);color:#111'>-0.03</td>
+<td style='background:rgb(220,38,38);color:#fff'>1.00</td>
+<td style='background:#f9fafb'></td>
+<td style='background:#f9fafb'></td>
+<td style='background:#f9fafb'></td>
+<td style='background:#f9fafb'></td>
+<td style='background:#f9fafb'></td>
+<td style='background:#f9fafb'></td>
+<td style='background:#f9fafb'></td>
+<td style='background:#f9fafb'></td>
+<td style='background:#f9fafb'></td>
+<td style='background:#f9fafb'></td>
+<td style='background:#f9fafb'></td>
+<td style='background:#f9fafb'></td>
+<td style='background:#f9fafb'></td>
+<td style='background:#f9fafb'></td>
+<td style='background:#f9fafb'></td>
+<td style='background:#f9fafb'></td>
+<td style='background:#f9fafb'></td>
+<td style='background:#f9fafb'></td>
+<td style='background:#f9fafb'></td>
+<td style='background:#f9fafb'></td>
+<td style='background:#f9fafb'></td>
+<td style='background:#f9fafb'></td>
+<td style='background:#f9fafb'></td>
+<td style='background:#f9fafb'></td>
+<td style='background:#f9fafb'></td>
+</tr>
+<tr><th class='hrow'>S_qn</th>
+<td style='background:rgb(246,204,204);color:#111'>0.23</td>
+<td style='background:rgb(249,250,254);color:#111'>-0.03</td>
+<td style='background:rgb(223,232,252);color:#111'>-0.14</td>
+<td style='background:rgb(250,224,224);color:#111'>0.14</td>
+<td style='background:rgb(243,185,185);color:#111'>0.32</td>
+<td style='background:rgb(184,204,248);color:#111'>-0.32</td>
+<td style='background:rgb(250,227,227);color:#111'>0.13</td>
+<td style='background:rgb(220,38,38);color:#fff'>1.00</td>
+<td style='background:#f9fafb'></td>
+<td style='background:#f9fafb'></td>
+<td style='background:#f9fafb'></td>
+<td style='background:#f9fafb'></td>
+<td style='background:#f9fafb'></td>
+<td style='background:#f9fafb'></td>
+<td style='background:#f9fafb'></td>
+<td style='background:#f9fafb'></td>
+<td style='background:#f9fafb'></td>
+<td style='background:#f9fafb'></td>
+<td style='background:#f9fafb'></td>
+<td style='background:#f9fafb'></td>
+<td style='background:#f9fafb'></td>
+<td style='background:#f9fafb'></td>
+<td style='background:#f9fafb'></td>
+<td style='background:#f9fafb'></td>
+<td style='background:#f9fafb'></td>
+<td style='background:#f9fafb'></td>
+<td style='background:#f9fafb'></td>
+<td style='background:#f9fafb'></td>
+<td style='background:#f9fafb'></td>
+<td style='background:#f9fafb'></td>
+<td style='background:#f9fafb'></td>
+<td style='background:#f9fafb'></td>
+</tr>
+<tr><th class='hrow'>L_qn</th>
+<td style='background:rgb(251,234,234);color:#111'>0.10</td>
+<td style='background:rgb(253,244,244);color:#111'>0.05</td>
+<td style='background:rgb(247,249,254);color:#111'>-0.04</td>
+<td style='background:rgb(253,247,247);color:#111'>0.04</td>
+<td style='background:rgb(252,253,254);color:#111'>-0.01</td>
+<td style='background:rgb(254,252,252);color:#111'>0.01</td>
+<td style='background:rgb(230,105,105);color:#fff'>0.69</td>
+<td style='background:rgb(254,250,250);color:#111'>0.02</td>
+<td style='background:rgb(220,38,38);color:#fff'>1.00</td>
+<td style='background:#f9fafb'></td>
+<td style='background:#f9fafb'></td>
+<td style='background:#f9fafb'></td>
+<td style='background:#f9fafb'></td>
+<td style='background:#f9fafb'></td>
+<td style='background:#f9fafb'></td>
+<td style='background:#f9fafb'></td>
+<td style='background:#f9fafb'></td>
+<td style='background:#f9fafb'></td>
+<td style='background:#f9fafb'></td>
+<td style='background:#f9fafb'></td>
+<td style='background:#f9fafb'></td>
+<td style='background:#f9fafb'></td>
+<td style='background:#f9fafb'></td>
+<td style='background:#f9fafb'></td>
+<td style='background:#f9fafb'></td>
+<td style='background:#f9fafb'></td>
+<td style='background:#f9fafb'></td>
+<td style='background:#f9fafb'></td>
+<td style='background:#f9fafb'></td>
+<td style='background:#f9fafb'></td>
+<td style='background:#f9fafb'></td>
+<td style='background:#f9fafb'></td>
+</tr>
+<tr><th class='hrow'>max_principa</th>
+<td style='background:rgb(223,60,60);color:#fff'>0.89</td>
+<td style='background:rgb(137,171,244);color:#111'>-0.54</td>
+<td style='background:rgb(233,239,253);color:#111'>-0.10</td>
+<td style='background:rgb(251,233,233);color:#111'>0.10</td>
+<td style='background:rgb(226,234,252);color:#111'>-0.13</td>
+<td style='background:rgb(250,226,226);color:#111'>0.13</td>
+<td style='background:rgb(249,223,223);color:#111'>0.14</td>
+<td style='background:rgb(249,217,217);color:#111'>0.17</td>
+<td style='background:rgb(252,239,239);color:#111'>0.07</td>
+<td style='background:rgb(220,38,38);color:#fff'>1.00</td>
+<td style='background:#f9fafb'></td>
+<td style='background:#f9fafb'></td>
+<td style='background:#f9fafb'></td>
+<td style='background:#f9fafb'></td>
+<td style='background:#f9fafb'></td>
+<td style='background:#f9fafb'></td>
+<td style='background:#f9fafb'></td>
+<td style='background:#f9fafb'></td>
+<td style='background:#f9fafb'></td>
+<td style='background:#f9fafb'></td>
+<td style='background:#f9fafb'></td>
+<td style='background:#f9fafb'></td>
+<td style='background:#f9fafb'></td>
+<td style='background:#f9fafb'></td>
+<td style='background:#f9fafb'></td>
+<td style='background:#f9fafb'></td>
+<td style='background:#f9fafb'></td>
+<td style='background:#f9fafb'></td>
+<td style='background:#f9fafb'></td>
+<td style='background:#f9fafb'></td>
+<td style='background:#f9fafb'></td>
+<td style='background:#f9fafb'></td>
+</tr>
+<tr><th class='hrow'>unpaired_ele</th>
+<td style='background:rgb(246,204,204);color:#111'>0.23</td>
+<td style='background:rgb(249,250,254);color:#111'>-0.03</td>
+<td style='background:rgb(223,232,252);color:#111'>-0.14</td>
+<td style='background:rgb(250,224,224);color:#111'>0.14</td>
+<td style='background:rgb(243,185,185);color:#111'>0.32</td>
+<td style='background:rgb(184,204,248);color:#111'>-0.32</td>
+<td style='background:rgb(250,227,227);color:#111'>0.13</td>
+<td style='background:rgb(220,38,38);color:#fff'>1.00</td>
+<td style='background:rgb(254,250,250);color:#111'>0.02</td>
+<td style='background:rgb(249,217,217);color:#111'>0.17</td>
+<td style='background:rgb(220,38,38);color:#fff'>1.00</td>
+<td style='background:#f9fafb'></td>
+<td style='background:#f9fafb'></td>
+<td style='background:#f9fafb'></td>
+<td style='background:#f9fafb'></td>
+<td style='background:#f9fafb'></td>
+<td style='background:#f9fafb'></td>
+<td style='background:#f9fafb'></td>
+<td style='background:#f9fafb'></td>
+<td style='background:#f9fafb'></td>
+<td style='background:#f9fafb'></td>
+<td style='background:#f9fafb'></td>
+<td style='background:#f9fafb'></td>
+<td style='background:#f9fafb'></td>
+<td style='background:#f9fafb'></td>
+<td style='background:#f9fafb'></td>
+<td style='background:#f9fafb'></td>
+<td style='background:#f9fafb'></td>
+<td style='background:#f9fafb'></td>
+<td style='background:#f9fafb'></td>
+<td style='background:#f9fafb'></td>
+<td style='background:#f9fafb'></td>
+</tr>
+<tr><th class='hrow'>J_sq</th>
+<td style='background:rgb(249,223,223);color:#111'>0.15</td>
+<td style='background:rgb(253,248,248);color:#111'>0.03</td>
+<td style='background:rgb(245,247,254);color:#111'>-0.05</td>
+<td style='background:rgb(253,245,245);color:#111'>0.05</td>
+<td style='background:rgb(253,244,244);color:#111'>0.05</td>
+<td style='background:rgb(244,247,254);color:#111'>-0.05</td>
+<td style='background:rgb(221,44,44);color:#fff'>0.97</td>
+<td style='background:rgb(249,223,223);color:#111'>0.15</td>
+<td style='background:rgb(231,111,111);color:#fff'>0.66</td>
+<td style='background:rgb(250,227,227);color:#111'>0.13</td>
+<td style='background:rgb(249,223,223);color:#111'>0.15</td>
+<td style='background:rgb(220,38,38);color:#fff'>1.00</td>
+<td style='background:#f9fafb'></td>
+<td style='background:#f9fafb'></td>
+<td style='background:#f9fafb'></td>
+<td style='background:#f9fafb'></td>
+<td style='background:#f9fafb'></td>
+<td style='background:#f9fafb'></td>
+<td style='background:#f9fafb'></td>
+<td style='background:#f9fafb'></td>
+<td style='background:#f9fafb'></td>
+<td style='background:#f9fafb'></td>
+<td style='background:#f9fafb'></td>
+<td style='background:#f9fafb'></td>
+<td style='background:#f9fafb'></td>
+<td style='background:#f9fafb'></td>
+<td style='background:#f9fafb'></td>
+<td style='background:#f9fafb'></td>
+<td style='background:#f9fafb'></td>
+<td style='background:#f9fafb'></td>
+<td style='background:#f9fafb'></td>
+<td style='background:#f9fafb'></td>
+</tr>
+<tr><th class='hrow'>L_sq</th>
+<td style='background:rgb(253,246,246);color:#111'>0.04</td>
+<td style='background:rgb(251,235,235);color:#111'>0.09</td>
+<td style='background:rgb(249,251,254);color:#111'>-0.02</td>
+<td style='background:rgb(254,249,249);color:#111'>0.02</td>
+<td style='background:rgb(254,254,254);color:#111'>0.00</td>
+<td style='background:rgb(254,254,254);color:#111'>-0.00</td>
+<td style='background:rgb(231,108,108);color:#fff'>0.68</td>
+<td style='background:rgb(254,254,254);color:#111'>-0.00</td>
+<td style='background:rgb(220,43,43);color:#fff'>0.97</td>
+<td style='background:rgb(254,253,253);color:#111'>0.01</td>
+<td style='background:rgb(254,254,254);color:#111'>-0.00</td>
+<td style='background:rgb(231,109,109);color:#fff'>0.67</td>
+<td style='background:rgb(220,38,38);color:#fff'>1.00</td>
+<td style='background:#f9fafb'></td>
+<td style='background:#f9fafb'></td>
+<td style='background:#f9fafb'></td>
+<td style='background:#f9fafb'></td>
+<td style='background:#f9fafb'></td>
+<td style='background:#f9fafb'></td>
+<td style='background:#f9fafb'></td>
+<td style='background:#f9fafb'></td>
+<td style='background:#f9fafb'></td>
+<td style='background:#f9fafb'></td>
+<td style='background:#f9fafb'></td>
+<td style='background:#f9fafb'></td>
+<td style='background:#f9fafb'></td>
+<td style='background:#f9fafb'></td>
+<td style='background:#f9fafb'></td>
+<td style='background:#f9fafb'></td>
+<td style='background:#f9fafb'></td>
+<td style='background:#f9fafb'></td>
+<td style='background:#f9fafb'></td>
+</tr>
+<tr><th class='hrow'>S_sq</th>
+<td style='background:rgb(246,204,204);color:#111'>0.23</td>
+<td style='background:rgb(250,251,254);color:#111'>-0.02</td>
+<td style='background:rgb(224,233,252);color:#111'>-0.14</td>
+<td style='background:rgb(250,224,224);color:#111'>0.14</td>
+<td style='background:rgb(243,181,181);color:#111'>0.34</td>
+<td style='background:rgb(181,202,248);color:#111'>-0.34</td>
+<td style='background:rgb(250,225,225);color:#111'>0.14</td>
+<td style='background:rgb(220,41,41);color:#fff'>0.98</td>
+<td style='background:rgb(254,249,249);color:#111'>0.02</td>
+<td style='background:rgb(248,217,217);color:#111'>0.17</td>
+<td style='background:rgb(220,41,41);color:#fff'>0.98</td>
+<td style='background:rgb(249,220,220);color:#111'>0.16</td>
+<td style='background:rgb(254,254,254);color:#111'>0.00</td>
+<td style='background:rgb(220,38,38);color:#fff'>1.00</td>
+<td style='background:#f9fafb'></td>
+<td style='background:#f9fafb'></td>
+<td style='background:#f9fafb'></td>
+<td style='background:#f9fafb'></td>
+<td style='background:#f9fafb'></td>
+<td style='background:#f9fafb'></td>
+<td style='background:#f9fafb'></td>
+<td style='background:#f9fafb'></td>
+<td style='background:#f9fafb'></td>
+<td style='background:#f9fafb'></td>
+<td style='background:#f9fafb'></td>
+<td style='background:#f9fafb'></td>
+<td style='background:#f9fafb'></td>
+<td style='background:#f9fafb'></td>
+<td style='background:#f9fafb'></td>
+<td style='background:#f9fafb'></td>
+<td style='background:#f9fafb'></td>
+<td style='background:#f9fafb'></td>
+</tr>
+<tr><th class='hrow'>lande_so_ter</th>
+<td style='background:rgb(252,238,238);color:#111'>0.07</td>
+<td style='background:rgb(244,247,254);color:#111'>-0.05</td>
+<td style='background:rgb(254,252,252);color:#111'>0.01</td>
+<td style='background:rgb(252,253,254);color:#111'>-0.01</td>
+<td style='background:rgb(243,246,253);color:#111'>-0.05</td>
+<td style='background:rgb(253,243,243);color:#111'>0.05</td>
+<td style='background:rgb(235,135,135);color:#111'>0.55</td>
+<td style='background:rgb(225,233,252);color:#111'>-0.14</td>
+<td style='background:rgb(224,232,252);color:#111'>-0.14</td>
+<td style='background:rgb(251,231,231);color:#111'>0.11</td>
+<td style='background:rgb(225,233,252);color:#111'>-0.14</td>
+<td style='background:rgb(234,127,127);color:#111'>0.59</td>
+<td style='background:rgb(221,231,251);color:#111'>-0.15</td>
+<td style='background:rgb(226,234,252);color:#111'>-0.13</td>
+<td style='background:rgb(220,38,38);color:#fff'>1.00</td>
+<td style='background:#f9fafb'></td>
+<td style='background:#f9fafb'></td>
+<td style='background:#f9fafb'></td>
+<td style='background:#f9fafb'></td>
+<td style='background:#f9fafb'></td>
+<td style='background:#f9fafb'></td>
+<td style='background:#f9fafb'></td>
+<td style='background:#f9fafb'></td>
+<td style='background:#f9fafb'></td>
+<td style='background:#f9fafb'></td>
+<td style='background:#f9fafb'></td>
+<td style='background:#f9fafb'></td>
+<td style='background:#f9fafb'></td>
+<td style='background:#f9fafb'></td>
+<td style='background:#f9fafb'></td>
+<td style='background:#f9fafb'></td>
+<td style='background:#f9fafb'></td>
+</tr>
+<tr><th class='hrow'>n_3d</th>
+<td style='background:rgb(253,253,254);color:#111'>-0.01</td>
+<td style='background:rgb(249,222,222);color:#111'>0.15</td>
+<td style='background:rgb(224,233,252);color:#111'>-0.14</td>
+<td style='background:rgb(250,224,224);color:#111'>0.14</td>
+<td style='background:rgb(59,114,237);color:#fff'>-0.90</td>
+<td style='background:rgb(223,60,60);color:#fff'>0.90</td>
+<td style='background:rgb(240,244,253);color:#111'>-0.07</td>
+<td style='background:rgb(173,196,247);color:#111'>-0.38</td>
+<td style='background:rgb(248,250,254);color:#111'>-0.03</td>
+<td style='background:rgb(253,243,243);color:#111'>0.05</td>
+<td style='background:rgb(173,196,247);color:#111'>-0.38</td>
+<td style='background:rgb(236,241,253);color:#111'>-0.08</td>
+<td style='background:rgb(245,248,254);color:#111'>-0.04</td>
+<td style='background:rgb(170,194,247);color:#111'>-0.39</td>
+<td style='background:rgb(252,240,240);color:#111'>0.07</td>
+<td style='background:rgb(220,38,38);color:#fff'>1.00</td>
+<td style='background:#f9fafb'></td>
+<td style='background:#f9fafb'></td>
+<td style='background:#f9fafb'></td>
+<td style='background:#f9fafb'></td>
+<td style='background:#f9fafb'></td>
+<td style='background:#f9fafb'></td>
+<td style='background:#f9fafb'></td>
+<td style='background:#f9fafb'></td>
+<td style='background:#f9fafb'></td>
+<td style='background:#f9fafb'></td>
+<td style='background:#f9fafb'></td>
+<td style='background:#f9fafb'></td>
+<td style='background:#f9fafb'></td>
+<td style='background:#f9fafb'></td>
+<td style='background:#f9fafb'></td>
+<td style='background:#f9fafb'></td>
+</tr>
+<tr><th class='hrow'>d_holes</th>
+<td style='background:rgb(254,253,253);color:#111'>0.01</td>
+<td style='background:rgb(221,231,251);color:#111'>-0.15</td>
+<td style='background:rgb(250,224,224);color:#111'>0.14</td>
+<td style='background:rgb(224,233,252);color:#111'>-0.14</td>
+<td style='background:rgb(223,60,60);color:#fff'>0.90</td>
+<td style='background:rgb(59,114,237);color:#fff'>-0.90</td>
+<td style='background:rgb(252,240,240);color:#111'>0.07</td>
+<td style='background:rgb(241,173,173);color:#111'>0.38</td>
+<td style='background:rgb(253,248,248);color:#111'>0.03</td>
+<td style='background:rgb(243,246,253);color:#111'>-0.05</td>
+<td style='background:rgb(241,173,173);color:#111'>0.38</td>
+<td style='background:rgb(252,236,236);color:#111'>0.08</td>
+<td style='background:rgb(253,245,245);color:#111'>0.04</td>
+<td style='background:rgb(241,171,171);color:#111'>0.39</td>
+<td style='background:rgb(240,244,253);color:#111'>-0.07</td>
+<td style='background:rgb(37,99,235);color:#fff'>-1.00</td>
+<td style='background:rgb(220,38,38);color:#fff'>1.00</td>
+<td style='background:#f9fafb'></td>
+<td style='background:#f9fafb'></td>
+<td style='background:#f9fafb'></td>
+<td style='background:#f9fafb'></td>
+<td style='background:#f9fafb'></td>
+<td style='background:#f9fafb'></td>
+<td style='background:#f9fafb'></td>
+<td style='background:#f9fafb'></td>
+<td style='background:#f9fafb'></td>
+<td style='background:#f9fafb'></td>
+<td style='background:#f9fafb'></td>
+<td style='background:#f9fafb'></td>
+<td style='background:#f9fafb'></td>
+<td style='background:#f9fafb'></td>
+<td style='background:#f9fafb'></td>
+</tr>
+<tr><th class='hrow'>d_from_half</th>
+<td style='background:rgb(253,253,254);color:#111'>-0.01</td>
+<td style='background:rgb(249,222,222);color:#111'>0.15</td>
+<td style='background:rgb(224,233,252);color:#111'>-0.14</td>
+<td style='background:rgb(250,224,224);color:#111'>0.14</td>
+<td style='background:rgb(59,114,237);color:#fff'>-0.90</td>
+<td style='background:rgb(223,60,60);color:#fff'>0.90</td>
+<td style='background:rgb(240,244,253);color:#111'>-0.07</td>
+<td style='background:rgb(173,196,247);color:#111'>-0.38</td>
+<td style='background:rgb(248,250,254);color:#111'>-0.03</td>
+<td style='background:rgb(253,243,243);color:#111'>0.05</td>
+<td style='background:rgb(173,196,247);color:#111'>-0.38</td>
+<td style='background:rgb(236,241,253);color:#111'>-0.08</td>
+<td style='background:rgb(245,248,254);color:#111'>-0.04</td>
+<td style='background:rgb(170,194,247);color:#111'>-0.39</td>
+<td style='background:rgb(252,240,240);color:#111'>0.07</td>
+<td style='background:rgb(220,38,38);color:#fff'>1.00</td>
+<td style='background:rgb(37,99,235);color:#fff'>-1.00</td>
+<td style='background:rgb(220,38,38);color:#fff'>1.00</td>
+<td style='background:#f9fafb'></td>
+<td style='background:#f9fafb'></td>
+<td style='background:#f9fafb'></td>
+<td style='background:#f9fafb'></td>
+<td style='background:#f9fafb'></td>
+<td style='background:#f9fafb'></td>
+<td style='background:#f9fafb'></td>
+<td style='background:#f9fafb'></td>
+<td style='background:#f9fafb'></td>
+<td style='background:#f9fafb'></td>
+<td style='background:#f9fafb'></td>
+<td style='background:#f9fafb'></td>
+<td style='background:#f9fafb'></td>
+<td style='background:#f9fafb'></td>
+</tr>
+<tr><th class='hrow'>Z_eff</th>
+<td style='background:rgb(254,253,253);color:#111'>0.01</td>
+<td style='background:rgb(221,231,251);color:#111'>-0.15</td>
+<td style='background:rgb(250,224,224);color:#111'>0.14</td>
+<td style='background:rgb(224,233,252);color:#111'>-0.14</td>
+<td style='background:rgb(223,60,60);color:#fff'>0.90</td>
+<td style='background:rgb(59,114,237);color:#fff'>-0.90</td>
+<td style='background:rgb(252,240,240);color:#111'>0.07</td>
+<td style='background:rgb(241,173,173);color:#111'>0.38</td>
+<td style='background:rgb(253,248,248);color:#111'>0.03</td>
+<td style='background:rgb(243,246,253);color:#111'>-0.05</td>
+<td style='background:rgb(241,173,173);color:#111'>0.38</td>
+<td style='background:rgb(252,236,236);color:#111'>0.08</td>
+<td style='background:rgb(253,245,245);color:#111'>0.04</td>
+<td style='background:rgb(241,171,171);color:#111'>0.39</td>
+<td style='background:rgb(240,244,253);color:#111'>-0.07</td>
+<td style='background:rgb(37,99,235);color:#fff'>-1.00</td>
+<td style='background:rgb(220,38,38);color:#fff'>1.00</td>
+<td style='background:rgb(37,99,235);color:#fff'>-1.00</td>
+<td style='background:rgb(220,38,38);color:#fff'>1.00</td>
+<td style='background:#f9fafb'></td>
+<td style='background:#f9fafb'></td>
+<td style='background:#f9fafb'></td>
+<td style='background:#f9fafb'></td>
+<td style='background:#f9fafb'></td>
+<td style='background:#f9fafb'></td>
+<td style='background:#f9fafb'></td>
+<td style='background:#f9fafb'></td>
+<td style='background:#f9fafb'></td>
+<td style='background:#f9fafb'></td>
+<td style='background:#f9fafb'></td>
+<td style='background:#f9fafb'></td>
+<td style='background:#f9fafb'></td>
+</tr>
+<tr><th class='hrow'>Z_eff_sq</th>
+<td style='background:rgb(254,253,253);color:#111'>0.01</td>
+<td style='background:rgb(221,231,251);color:#111'>-0.15</td>
+<td style='background:rgb(250,224,224);color:#111'>0.14</td>
+<td style='background:rgb(224,233,252);color:#111'>-0.14</td>
+<td style='background:rgb(223,59,59);color:#fff'>0.90</td>
+<td style='background:rgb(59,114,237);color:#fff'>-0.90</td>
+<td style='background:rgb(252,240,240);color:#111'>0.07</td>
+<td style='background:rgb(241,173,173);color:#111'>0.38</td>
+<td style='background:rgb(253,248,248);color:#111'>0.03</td>
+<td style='background:rgb(243,246,253);color:#111'>-0.05</td>
+<td style='background:rgb(241,173,173);color:#111'>0.38</td>
+<td style='background:rgb(252,236,236);color:#111'>0.08</td>
+<td style='background:rgb(253,245,245);color:#111'>0.04</td>
+<td style='background:rgb(241,171,171);color:#111'>0.39</td>
+<td style='background:rgb(240,244,253);color:#111'>-0.07</td>
+<td style='background:rgb(37,99,235);color:#fff'>-1.00</td>
+<td style='background:rgb(220,38,38);color:#fff'>1.00</td>
+<td style='background:rgb(37,99,235);color:#fff'>-1.00</td>
+<td style='background:rgb(220,38,38);color:#fff'>1.00</td>
+<td style='background:rgb(220,38,38);color:#fff'>1.00</td>
+<td style='background:#f9fafb'></td>
+<td style='background:#f9fafb'></td>
+<td style='background:#f9fafb'></td>
+<td style='background:#f9fafb'></td>
+<td style='background:#f9fafb'></td>
+<td style='background:#f9fafb'></td>
+<td style='background:#f9fafb'></td>
+<td style='background:#f9fafb'></td>
+<td style='background:#f9fafb'></td>
+<td style='background:#f9fafb'></td>
+<td style='background:#f9fafb'></td>
+<td style='background:#f9fafb'></td>
+</tr>
+<tr><th class='hrow'>E_so_estimat</th>
+<td style='background:rgb(252,238,238);color:#111'>0.07</td>
+<td style='background:rgb(244,247,254);color:#111'>-0.05</td>
+<td style='background:rgb(254,252,252);color:#111'>0.01</td>
+<td style='background:rgb(252,253,254);color:#111'>-0.01</td>
+<td style='background:rgb(243,246,253);color:#111'>-0.05</td>
+<td style='background:rgb(253,243,243);color:#111'>0.05</td>
+<td style='background:rgb(235,135,135);color:#111'>0.55</td>
+<td style='background:rgb(225,233,252);color:#111'>-0.14</td>
+<td style='background:rgb(224,232,252);color:#111'>-0.14</td>
+<td style='background:rgb(251,231,231);color:#111'>0.11</td>
+<td style='background:rgb(225,233,252);color:#111'>-0.14</td>
+<td style='background:rgb(234,127,127);color:#111'>0.59</td>
+<td style='background:rgb(221,231,251);color:#111'>-0.15</td>
+<td style='background:rgb(226,234,252);color:#111'>-0.13</td>
+<td style='background:rgb(220,38,38);color:#fff'>1.00</td>
+<td style='background:rgb(252,240,240);color:#111'>0.07</td>
+<td style='background:rgb(240,244,253);color:#111'>-0.07</td>
+<td style='background:rgb(252,240,240);color:#111'>0.07</td>
+<td style='background:rgb(240,244,253);color:#111'>-0.07</td>
+<td style='background:rgb(240,244,253);color:#111'>-0.07</td>
+<td style='background:rgb(220,38,38);color:#fff'>1.00</td>
+<td style='background:#f9fafb'></td>
+<td style='background:#f9fafb'></td>
+<td style='background:#f9fafb'></td>
+<td style='background:#f9fafb'></td>
+<td style='background:#f9fafb'></td>
+<td style='background:#f9fafb'></td>
+<td style='background:#f9fafb'></td>
+<td style='background:#f9fafb'></td>
+<td style='background:#f9fafb'></td>
+<td style='background:#f9fafb'></td>
+<td style='background:#f9fafb'></td>
+</tr>
+<tr><th class='hrow'>parity_compu</th>
+<td style='background:rgb(251,234,234);color:#111'>0.09</td>
+<td style='background:rgb(159,186,246);color:#111'>-0.44</td>
+<td style='background:rgb(197,213,249);color:#111'>-0.26</td>
+<td style='background:rgb(245,197,197);color:#111'>0.26</td>
+<td style='background:rgb(251,233,233);color:#111'>0.10</td>
+<td style='background:rgb(233,239,253);color:#111'>-0.10</td>
+<td style='background:rgb(248,250,254);color:#111'>-0.03</td>
+<td style='background:rgb(237,242,253);color:#111'>-0.08</td>
+<td style='background:rgb(239,244,253);color:#111'>-0.07</td>
+<td style='background:rgb(234,240,253);color:#111'>-0.09</td>
+<td style='background:rgb(237,242,253);color:#111'>-0.08</td>
+<td style='background:rgb(249,251,254);color:#111'>-0.02</td>
+<td style='background:rgb(242,245,253);color:#111'>-0.06</td>
+<td style='background:rgb(235,240,253);color:#111'>-0.09</td>
+<td style='background:rgb(252,241,241);color:#111'>0.06</td>
+<td style='background:rgb(208,221,250);color:#111'>-0.22</td>
+<td style='background:rgb(247,208,208);color:#111'>0.22</td>
+<td style='background:rgb(208,221,250);color:#111'>-0.22</td>
+<td style='background:rgb(247,208,208);color:#111'>0.22</td>
+<td style='background:rgb(247,208,208);color:#111'>0.22</td>
+<td style='background:rgb(252,241,241);color:#111'>0.06</td>
+<td style='background:rgb(220,38,38);color:#fff'>1.00</td>
+<td style='background:#f9fafb'></td>
+<td style='background:#f9fafb'></td>
+<td style='background:#f9fafb'></td>
+<td style='background:#f9fafb'></td>
+<td style='background:#f9fafb'></td>
+<td style='background:#f9fafb'></td>
+<td style='background:#f9fafb'></td>
+<td style='background:#f9fafb'></td>
+<td style='background:#f9fafb'></td>
+<td style='background:#f9fafb'></td>
+</tr>
+<tr><th class='hrow'>comp1_S</th>
+<td style='background:rgb(245,198,198);color:#111'>0.26</td>
+<td style='background:rgb(251,252,254);color:#111'>-0.01</td>
+<td style='background:rgb(243,246,253);color:#111'>-0.05</td>
+<td style='background:rgb(253,243,243);color:#111'>0.05</td>
+<td style='background:rgb(243,186,186);color:#111'>0.32</td>
+<td style='background:rgb(186,205,248);color:#111'>-0.32</td>
+<td style='background:rgb(254,250,250);color:#111'>0.02</td>
+<td style='background:rgb(235,131,131);color:#111'>0.57</td>
+<td style='background:rgb(237,242,253);color:#111'>-0.08</td>
+<td style='background:rgb(246,204,204);color:#111'>0.23</td>
+<td style='background:rgb(235,131,131);color:#111'>0.57</td>
+<td style='background:rgb(254,249,249);color:#111'>0.03</td>
+<td style='background:rgb(230,237,252);color:#111'>-0.11</td>
+<td style='background:rgb(235,132,132);color:#111'>0.56</td>
+<td style='background:rgb(247,249,254);color:#111'>-0.04</td>
+<td style='background:rgb(170,194,247);color:#111'>-0.39</td>
+<td style='background:rgb(241,170,170);color:#111'>0.39</td>
+<td style='background:rgb(170,194,247);color:#111'>-0.39</td>
+<td style='background:rgb(241,170,170);color:#111'>0.39</td>
+<td style='background:rgb(241,170,170);color:#111'>0.39</td>
+<td style='background:rgb(247,249,254);color:#111'>-0.04</td>
+<td style='background:rgb(223,232,252);color:#111'>-0.14</td>
+<td style='background:rgb(220,38,38);color:#fff'>1.00</td>
+<td style='background:#f9fafb'></td>
+<td style='background:#f9fafb'></td>
+<td style='background:#f9fafb'></td>
+<td style='background:#f9fafb'></td>
+<td style='background:#f9fafb'></td>
+<td style='background:#f9fafb'></td>
+<td style='background:#f9fafb'></td>
+<td style='background:#f9fafb'></td>
+<td style='background:#f9fafb'></td>
+</tr>
+<tr><th class='hrow'>comp1_L</th>
+<td style='background:rgb(249,223,223);color:#111'>0.15</td>
+<td style='background:rgb(254,251,251);color:#111'>0.01</td>
+<td style='background:rgb(249,251,254);color:#111'>-0.03</td>
+<td style='background:rgb(254,249,249);color:#111'>0.03</td>
+<td style='background:rgb(251,252,254);color:#111'>-0.02</td>
+<td style='background:rgb(254,251,251);color:#111'>0.02</td>
+<td style='background:rgb(238,150,150);color:#111'>0.48</td>
+<td style='background:rgb(254,250,250);color:#111'>0.02</td>
+<td style='background:rgb(230,100,100);color:#fff'>0.71</td>
+<td style='background:rgb(250,225,225);color:#111'>0.14</td>
+<td style='background:rgb(254,250,250);color:#111'>0.02</td>
+<td style='background:rgb(239,157,157);color:#111'>0.45</td>
+<td style='background:rgb(231,108,108);color:#fff'>0.68</td>
+<td style='background:rgb(254,250,250);color:#111'>0.02</td>
+<td style='background:rgb(230,237,252);color:#111'>-0.11</td>
+<td style='background:rgb(244,247,254);color:#111'>-0.05</td>
+<td style='background:rgb(253,244,244);color:#111'>0.05</td>
+<td style='background:rgb(244,247,254);color:#111'>-0.05</td>
+<td style='background:rgb(253,244,244);color:#111'>0.05</td>
+<td style='background:rgb(253,244,244);color:#111'>0.05</td>
+<td style='background:rgb(230,237,252);color:#111'>-0.11</td>
+<td style='background:rgb(241,245,253);color:#111'>-0.06</td>
+<td style='background:rgb(229,237,252);color:#111'>-0.12</td>
+<td style='background:rgb(220,38,38);color:#fff'>1.00</td>
+<td style='background:#f9fafb'></td>
+<td style='background:#f9fafb'></td>
+<td style='background:#f9fafb'></td>
+<td style='background:#f9fafb'></td>
+<td style='background:#f9fafb'></td>
+<td style='background:#f9fafb'></td>
+<td style='background:#f9fafb'></td>
+<td style='background:#f9fafb'></td>
+</tr>
+<tr><th class='hrow'>comp2_S</th>
+<td style='background:rgb(241,169,169);color:#111'>0.39</td>
+<td style='background:rgb(181,202,248);color:#111'>-0.34</td>
+<td style='background:rgb(72,124,238);color:#fff'>-0.84</td>
+<td style='background:rgb(225,73,73);color:#fff'>0.84</td>
+<td style='background:rgb(254,253,253);color:#111'>0.01</td>
+<td style='background:rgb(253,254,254);color:#111'>-0.01</td>
+<td style='background:rgb(251,233,233);color:#111'>0.10</td>
+<td style='background:rgb(249,218,218);color:#111'>0.17</td>
+<td style='background:rgb(252,238,238);color:#111'>0.08</td>
+<td style='background:rgb(249,219,219);color:#111'>0.17</td>
+<td style='background:rgb(249,218,218);color:#111'>0.17</td>
+<td style='background:rgb(251,233,233);color:#111'>0.10</td>
+<td style='background:rgb(252,239,239);color:#111'>0.07</td>
+<td style='background:rgb(249,219,219);color:#111'>0.16</td>
+<td style='background:rgb(254,254,254);color:#111'>0.00</td>
+<td style='background:rgb(248,250,254);color:#111'>-0.03</td>
+<td style='background:rgb(253,248,248);color:#111'>0.03</td>
+<td style='background:rgb(248,250,254);color:#111'>-0.03</td>
+<td style='background:rgb(253,248,248);color:#111'>0.03</td>
+<td style='background:rgb(254,248,248);color:#111'>0.03</td>
+<td style='background:rgb(254,254,254);color:#111'>0.00</td>
+<td style='background:rgb(243,186,186);color:#111'>0.31</td>
+<td style='background:rgb(251,230,230);color:#111'>0.11</td>
+<td style='background:rgb(252,239,239);color:#111'>0.07</td>
+<td style='background:rgb(220,38,38);color:#fff'>1.00</td>
+<td style='background:#f9fafb'></td>
+<td style='background:#f9fafb'></td>
+<td style='background:#f9fafb'></td>
+<td style='background:#f9fafb'></td>
+<td style='background:#f9fafb'></td>
+<td style='background:#f9fafb'></td>
+<td style='background:#f9fafb'></td>
+</tr>
+<tr><th class='hrow'>comp2_L</th>
+<td style='background:rgb(253,246,246);color:#111'>0.04</td>
+<td style='background:rgb(245,197,197);color:#111'>0.26</td>
+<td style='background:rgb(232,238,252);color:#111'>-0.10</td>
+<td style='background:rgb(251,232,232);color:#111'>0.10</td>
+<td style='background:rgb(77,128,238);color:#fff'>-0.81</td>
+<td style='background:rgb(226,78,78);color:#fff'>0.81</td>
+<td style='background:rgb(253,247,247);color:#111'>0.03</td>
+<td style='background:rgb(198,214,249);color:#111'>-0.26</td>
+<td style='background:rgb(252,241,241);color:#111'>0.06</td>
+<td style='background:rgb(247,249,254);color:#111'>-0.03</td>
+<td style='background:rgb(198,214,249);color:#111'>-0.26</td>
+<td style='background:rgb(254,250,250);color:#111'>0.02</td>
+<td style='background:rgb(252,240,240);color:#111'>0.07</td>
+<td style='background:rgb(195,212,249);color:#111'>-0.27</td>
+<td style='background:rgb(253,243,243);color:#111'>0.05</td>
+<td style='background:rgb(230,101,101);color:#fff'>0.71</td>
+<td style='background:rgb(100,144,240);color:#fff'>-0.71</td>
+<td style='background:rgb(230,101,101);color:#fff'>0.71</td>
+<td style='background:rgb(100,144,240);color:#fff'>-0.71</td>
+<td style='background:rgb(100,144,240);color:#fff'>-0.71</td>
+<td style='background:rgb(253,243,243);color:#111'>0.05</td>
+<td style='background:rgb(226,234,252);color:#111'>-0.13</td>
+<td style='background:rgb(208,221,250);color:#111'>-0.21</td>
+<td style='background:rgb(253,243,243);color:#111'>0.06</td>
+<td style='background:rgb(250,228,228);color:#111'>0.12</td>
+<td style='background:rgb(220,38,38);color:#fff'>1.00</td>
+<td style='background:#f9fafb'></td>
+<td style='background:#f9fafb'></td>
+<td style='background:#f9fafb'></td>
+<td style='background:#f9fafb'></td>
+<td style='background:#f9fafb'></td>
+<td style='background:#f9fafb'></td>
+</tr>
+<tr><th class='hrow'>comp3_S</th>
+<td style='background:rgb(249,222,222);color:#111'>0.15</td>
+<td style='background:rgb(199,215,249);color:#111'>-0.25</td>
+<td style='background:rgb(194,211,249);color:#111'>-0.28</td>
+<td style='background:rgb(245,194,194);color:#111'>0.28</td>
+<td style='background:rgb(226,75,75);color:#fff'>0.83</td>
+<td style='background:rgb(75,126,238);color:#fff'>-0.83</td>
+<td style='background:rgb(252,238,238);color:#111'>0.08</td>
+<td style='background:rgb(240,164,164);color:#111'>0.42</td>
+<td style='background:rgb(253,246,246);color:#111'>0.04</td>
+<td style='background:rgb(246,248,254);color:#111'>-0.04</td>
+<td style='background:rgb(240,164,164);color:#111'>0.42</td>
+<td style='background:rgb(251,234,234);color:#111'>0.09</td>
+<td style='background:rgb(253,245,245);color:#111'>0.05</td>
+<td style='background:rgb(239,161,161);color:#111'>0.43</td>
+<td style='background:rgb(240,244,253);color:#111'>-0.07</td>
+<td style='background:rgb(58,114,236);color:#fff'>-0.90</td>
+<td style='background:rgb(223,59,59);color:#fff'>0.90</td>
+<td style='background:rgb(58,114,236);color:#fff'>-0.90</td>
+<td style='background:rgb(223,59,59);color:#fff'>0.90</td>
+<td style='background:rgb(223,59,59);color:#fff'>0.90</td>
+<td style='background:rgb(240,244,253);color:#111'>-0.07</td>
+<td style='background:rgb(244,187,187);color:#111'>0.31</td>
+<td style='background:rgb(241,171,171);color:#111'>0.38</td>
+<td style='background:rgb(253,248,248);color:#111'>0.03</td>
+<td style='background:rgb(243,183,183);color:#111'>0.33</td>
+<td style='background:rgb(108,150,241);color:#fff'>-0.67</td>
+<td style='background:rgb(220,38,38);color:#fff'>1.00</td>
+<td style='background:#f9fafb'></td>
+<td style='background:#f9fafb'></td>
+<td style='background:#f9fafb'></td>
+<td style='background:#f9fafb'></td>
+<td style='background:#f9fafb'></td>
+</tr>
+<tr><th class='hrow'>comp3_L</th>
+<td style='background:rgb(237,242,253);color:#111'>-0.08</td>
+<td style='background:rgb(246,204,204);color:#111'>0.23</td>
+<td style='background:rgb(207,220,250);color:#111'>-0.22</td>
+<td style='background:rgb(247,207,207);color:#111'>0.22</td>
+<td style='background:rgb(232,114,114);color:#fff'>0.65</td>
+<td style='background:rgb(113,153,242);color:#fff'>-0.65</td>
+<td style='background:rgb(251,235,235);color:#111'>0.09</td>
+<td style='background:rgb(240,164,164);color:#111'>0.42</td>
+<td style='background:rgb(251,235,235);color:#111'>0.09</td>
+<td style='background:rgb(196,213,249);color:#111'>-0.27</td>
+<td style='background:rgb(240,164,164);color:#111'>0.42</td>
+<td style='background:rgb(250,229,229);color:#111'>0.12</td>
+<td style='background:rgb(250,230,230);color:#111'>0.12</td>
+<td style='background:rgb(239,161,161);color:#111'>0.43</td>
+<td style='background:rgb(231,238,252);color:#111'>-0.11</td>
+<td style='background:rgb(100,144,240);color:#fff'>-0.71</td>
+<td style='background:rgb(230,101,101);color:#fff'>0.71</td>
+<td style='background:rgb(100,144,240);color:#fff'>-0.71</td>
+<td style='background:rgb(230,101,101);color:#fff'>0.71</td>
+<td style='background:rgb(230,101,101);color:#fff'>0.71</td>
+<td style='background:rgb(231,238,252);color:#111'>-0.11</td>
+<td style='background:rgb(251,230,230);color:#111'>0.11</td>
+<td style='background:rgb(242,178,178);color:#111'>0.35</td>
+<td style='background:rgb(252,241,241);color:#111'>0.06</td>
+<td style='background:rgb(245,198,198);color:#111'>0.26</td>
+<td style='background:rgb(139,172,244);color:#111'>-0.53</td>
+<td style='background:rgb(227,84,84);color:#fff'>0.79</td>
+<td style='background:rgb(220,38,38);color:#fff'>1.00</td>
+<td style='background:#f9fafb'></td>
+<td style='background:#f9fafb'></td>
+<td style='background:#f9fafb'></td>
+<td style='background:#f9fafb'></td>
+</tr>
+<tr><th class='hrow'>subres_S</th>
+<td style='background:rgb(249,218,218);color:#111'>0.17</td>
+<td style='background:rgb(185,205,248);color:#111'>-0.32</td>
+<td style='background:rgb(205,219,250);color:#111'>-0.23</td>
+<td style='background:rgb(247,205,205);color:#111'>0.23</td>
+<td style='background:rgb(231,108,108);color:#fff'>0.68</td>
+<td style='background:rgb(107,149,241);color:#fff'>-0.68</td>
+<td style='background:rgb(252,238,238);color:#111'>0.08</td>
+<td style='background:rgb(241,169,169);color:#111'>0.40</td>
+<td style='background:rgb(254,251,251);color:#111'>0.02</td>
+<td style='background:rgb(254,250,250);color:#111'>0.02</td>
+<td style='background:rgb(241,169,169);color:#111'>0.40</td>
+<td style='background:rgb(251,235,235);color:#111'>0.09</td>
+<td style='background:rgb(254,249,249);color:#111'>0.03</td>
+<td style='background:rgb(239,159,159);color:#111'>0.44</td>
+<td style='background:rgb(243,246,253);color:#111'>-0.05</td>
+<td style='background:rgb(94,140,240);color:#fff'>-0.74</td>
+<td style='background:rgb(229,95,95);color:#fff'>0.74</td>
+<td style='background:rgb(94,140,240);color:#fff'>-0.74</td>
+<td style='background:rgb(229,95,95);color:#fff'>0.74</td>
+<td style='background:rgb(229,94,94);color:#fff'>0.74</td>
+<td style='background:rgb(243,246,253);color:#111'>-0.05</td>
+<td style='background:rgb(243,186,186);color:#111'>0.32</td>
+<td style='background:rgb(247,209,209);color:#111'>0.21</td>
+<td style='background:rgb(254,249,249);color:#111'>0.02</td>
+<td style='background:rgb(245,196,196);color:#111'>0.27</td>
+<td style='background:rgb(135,169,244);color:#111'>-0.55</td>
+<td style='background:rgb(226,77,77);color:#fff'>0.82</td>
+<td style='background:rgb(235,136,136);color:#111'>0.54</td>
+<td style='background:rgb(220,38,38);color:#fff'>1.00</td>
+<td style='background:#f9fafb'></td>
+<td style='background:#f9fafb'></td>
+<td style='background:#f9fafb'></td>
+</tr>
+<tr><th class='hrow'>subres_L</th>
+<td style='background:rgb(237,242,253);color:#111'>-0.08</td>
+<td style='background:rgb(246,204,204);color:#111'>0.23</td>
+<td style='background:rgb(207,220,250);color:#111'>-0.22</td>
+<td style='background:rgb(247,207,207);color:#111'>0.22</td>
+<td style='background:rgb(232,114,114);color:#fff'>0.65</td>
+<td style='background:rgb(113,153,242);color:#fff'>-0.65</td>
+<td style='background:rgb(251,235,235);color:#111'>0.09</td>
+<td style='background:rgb(240,164,164);color:#111'>0.42</td>
+<td style='background:rgb(251,235,235);color:#111'>0.09</td>
+<td style='background:rgb(196,213,249);color:#111'>-0.27</td>
+<td style='background:rgb(240,164,164);color:#111'>0.42</td>
+<td style='background:rgb(250,229,229);color:#111'>0.12</td>
+<td style='background:rgb(250,230,230);color:#111'>0.12</td>
+<td style='background:rgb(239,161,161);color:#111'>0.43</td>
+<td style='background:rgb(231,238,252);color:#111'>-0.11</td>
+<td style='background:rgb(100,144,240);color:#fff'>-0.71</td>
+<td style='background:rgb(230,101,101);color:#fff'>0.71</td>
+<td style='background:rgb(100,144,240);color:#fff'>-0.71</td>
+<td style='background:rgb(230,101,101);color:#fff'>0.71</td>
+<td style='background:rgb(230,101,101);color:#fff'>0.71</td>
+<td style='background:rgb(231,238,252);color:#111'>-0.11</td>
+<td style='background:rgb(251,230,230);color:#111'>0.11</td>
+<td style='background:rgb(242,178,178);color:#111'>0.35</td>
+<td style='background:rgb(252,241,241);color:#111'>0.06</td>
+<td style='background:rgb(245,198,198);color:#111'>0.26</td>
+<td style='background:rgb(139,172,244);color:#111'>-0.53</td>
+<td style='background:rgb(227,84,84);color:#fff'>0.79</td>
+<td style='background:rgb(220,38,38);color:#fff'>1.00</td>
+<td style='background:rgb(235,136,136);color:#111'>0.54</td>
+<td style='background:rgb(220,38,38);color:#fff'>1.00</td>
+<td style='background:#f9fafb'></td>
+<td style='background:#f9fafb'></td>
+</tr>
+<tr><th class='hrow'>n_components</th>
+<td style='background:rgb(248,216,216);color:#111'>0.18</td>
+<td style='background:rgb(193,211,249);color:#111'>-0.28</td>
+<td style='background:rgb(202,217,250);color:#111'>-0.24</td>
+<td style='background:rgb(246,203,203);color:#111'>0.24</td>
+<td style='background:rgb(226,81,81);color:#fff'>0.80</td>
+<td style='background:rgb(80,130,238);color:#fff'>-0.80</td>
+<td style='background:rgb(251,232,232);color:#111'>0.10</td>
+<td style='background:rgb(240,167,167);color:#111'>0.41</td>
+<td style='background:rgb(252,241,241);color:#111'>0.06</td>
+<td style='background:rgb(254,249,249);color:#111'>0.02</td>
+<td style='background:rgb(240,167,167);color:#111'>0.41</td>
+<td style='background:rgb(250,229,229);color:#111'>0.12</td>
+<td style='background:rgb(252,239,239);color:#111'>0.07</td>
+<td style='background:rgb(240,165,165);color:#111'>0.41</td>
+<td style='background:rgb(242,246,253);color:#111'>-0.06</td>
+<td style='background:rgb(58,114,236);color:#fff'>-0.90</td>
+<td style='background:rgb(223,59,59);color:#fff'>0.90</td>
+<td style='background:rgb(58,114,236);color:#fff'>-0.90</td>
+<td style='background:rgb(223,59,59);color:#fff'>0.90</td>
+<td style='background:rgb(223,59,59);color:#fff'>0.90</td>
+<td style='background:rgb(242,246,253);color:#111'>-0.06</td>
+<td style='background:rgb(243,183,183);color:#111'>0.33</td>
+<td style='background:rgb(241,169,169);color:#111'>0.39</td>
+<td style='background:rgb(252,238,238);color:#111'>0.08</td>
+<td style='background:rgb(238,155,155);color:#111'>0.46</td>
+<td style='background:rgb(129,165,243);color:#111'>-0.58</td>
+<td style='background:rgb(221,50,50);color:#fff'>0.94</td>
+<td style='background:rgb(229,93,93);color:#fff'>0.74</td>
+<td style='background:rgb(227,87,87);color:#fff'>0.77</td>
+<td style='background:rgb(229,93,93);color:#fff'>0.74</td>
+<td style='background:rgb(220,38,38);color:#fff'>1.00</td>
+<td style='background:#f9fafb'></td>
+</tr>
+<tr><th class='hrow'>has_subresul</th>
+<td style='background:rgb(249,222,222);color:#111'>0.15</td>
+<td style='background:rgb(199,215,249);color:#111'>-0.25</td>
+<td style='background:rgb(194,211,249);color:#111'>-0.28</td>
+<td style='background:rgb(245,194,194);color:#111'>0.28</td>
+<td style='background:rgb(226,75,75);color:#fff'>0.83</td>
+<td style='background:rgb(75,126,238);color:#fff'>-0.83</td>
+<td style='background:rgb(252,238,238);color:#111'>0.08</td>
+<td style='background:rgb(240,164,164);color:#111'>0.42</td>
+<td style='background:rgb(253,246,246);color:#111'>0.04</td>
+<td style='background:rgb(246,248,254);color:#111'>-0.04</td>
+<td style='background:rgb(240,164,164);color:#111'>0.42</td>
+<td style='background:rgb(251,234,234);color:#111'>0.09</td>
+<td style='background:rgb(253,245,245);color:#111'>0.05</td>
+<td style='background:rgb(239,161,161);color:#111'>0.43</td>
+<td style='background:rgb(240,244,253);color:#111'>-0.07</td>
+<td style='background:rgb(58,114,236);color:#fff'>-0.90</td>
+<td style='background:rgb(223,59,59);color:#fff'>0.90</td>
+<td style='background:rgb(58,114,236);color:#fff'>-0.90</td>
+<td style='background:rgb(223,59,59);color:#fff'>0.90</td>
+<td style='background:rgb(223,59,59);color:#fff'>0.90</td>
+<td style='background:rgb(240,244,253);color:#111'>-0.07</td>
+<td style='background:rgb(244,187,187);color:#111'>0.31</td>
+<td style='background:rgb(241,171,171);color:#111'>0.38</td>
+<td style='background:rgb(253,248,248);color:#111'>0.03</td>
+<td style='background:rgb(243,183,183);color:#111'>0.33</td>
+<td style='background:rgb(108,150,241);color:#fff'>-0.67</td>
+<td style='background:rgb(220,38,38);color:#fff'>1.00</td>
+<td style='background:rgb(227,84,84);color:#fff'>0.79</td>
+<td style='background:rgb(226,77,77);color:#fff'>0.82</td>
+<td style='background:rgb(227,84,84);color:#fff'>0.79</td>
+<td style='background:rgb(221,50,50);color:#fff'>0.94</td>
+<td style='background:rgb(220,38,38);color:#fff'>1.00</td>
+</tr>
+</tbody></table></div>
+<h3>Flagged pairs (|r| &gt; 0.95)</h3>
+<div class='table-wrap'><table><thead><tr><th>Feature A</th><th>Feature B</th><th>r</th><th>Note</th></tr></thead><tbody>
+<tr><td>val_e8_l</td><td>val_e8_n</td><td>-1.000</td><td style='text-align:left'>May resolve with multi-element training</td></tr>
+<tr><td>val_e9_l</td><td>val_e9_n</td><td>-1.000</td><td style='text-align:left'>May resolve with multi-element training</td></tr>
+<tr><td>unpaired_electrons</td><td>S_qn</td><td>1.000</td><td style='text-align:left'>Redundant within Co I — consider pruning</td></tr>
+<tr><td>J_sq</td><td>J</td><td>0.971</td><td style='text-align:left'>Redundant within Co I — consider pruning</td></tr>
+<tr><td>L_sq</td><td>L_qn</td><td>0.975</td><td style='text-align:left'>Redundant within Co I — consider pruning</td></tr>
+<tr><td>S_sq</td><td>S_qn</td><td>0.984</td><td style='text-align:left'>Redundant within Co I — consider pruning</td></tr>
+<tr><td>S_sq</td><td>unpaired_electrons</td><td>0.984</td><td style='text-align:left'>Redundant within Co I — consider pruning</td></tr>
+<tr><td>d_holes</td><td>n_3d</td><td>-1.000</td><td style='text-align:left'>Redundant within Co I — consider pruning</td></tr>
+<tr><td>d_from_half</td><td>n_3d</td><td>1.000</td><td style='text-align:left'>Redundant within Co I — consider pruning</td></tr>
+<tr><td>d_from_half</td><td>d_holes</td><td>-1.000</td><td style='text-align:left'>Redundant within Co I — consider pruning</td></tr>
+<tr><td>Z_eff</td><td>n_3d</td><td>-1.000</td><td style='text-align:left'>Redundant within Co I — consider pruning</td></tr>
+<tr><td>Z_eff</td><td>d_holes</td><td>1.000</td><td style='text-align:left'>Redundant within Co I — consider pruning</td></tr>
+<tr><td>Z_eff</td><td>d_from_half</td><td>-1.000</td><td style='text-align:left'>Redundant within Co I — consider pruning</td></tr>
+<tr><td>Z_eff_sq</td><td>n_3d</td><td>-1.000</td><td style='text-align:left'>Redundant within Co I — consider pruning</td></tr>
+<tr><td>Z_eff_sq</td><td>d_holes</td><td>1.000</td><td style='text-align:left'>Redundant within Co I — consider pruning</td></tr>
+<tr><td>Z_eff_sq</td><td>d_from_half</td><td>-1.000</td><td style='text-align:left'>Redundant within Co I — consider pruning</td></tr>
+<tr><td>Z_eff_sq</td><td>Z_eff</td><td>1.000</td><td style='text-align:left'>Redundant within Co I — consider pruning</td></tr>
+<tr><td>E_so_estimate</td><td>lande_so_term</td><td>1.000</td><td style='text-align:left'>Redundant within Co I — consider pruning</td></tr>
+<tr><td>subres_L</td><td>comp3_L</td><td>1.000</td><td style='text-align:left'>Redundant within Co I — consider pruning</td></tr>
+<tr><td>has_subresultant</td><td>comp3_S</td><td>1.000</td><td style='text-align:left'>May resolve with multi-element training</td></tr>
+</tbody></table></div>
+</section>
+<section id='importance'><h2>6 · Feature Importance</h2>
+<h3>6a · Mutual Information</h3>
+<div class='desc'><p>Wzajemna informacja (MI) mierzy, o ile znajomość wartości cechy zmniejsza niepewność co do docelowego poziomu energii. W przeciwieństwie do korelacji, MI wychwytuje zależności nieliniowe. Wartość 0 oznacza, że cecha jest całkowicie nieinformacyjna; wyższe wartości oznaczają większą informacyjność. Dla metali przejściowych żadna pojedyncza cecha nie dominuje — struktura energetyczna jest autentycznie wielowymiarowa, więc nawet cechy o skromnych wynikach MI mogą wnosić wkład, gdy są stosowane w kombinacji.</p></div>
+<div class='card'><h4>Target: <code>log_binding_energy</code></h4><div class='chart-box' style='height:640px'><canvas id='mi_chart_0'></canvas></div></div>
+<div class='card'><h4>Target: <code>raw_energy (Level (cm-1))</code></h4><div class='chart-box' style='height:640px'><canvas id='mi_chart_1'></canvas></div></div>
+<div class='card'><h4>Target: <code>binding_energy</code></h4><div class='chart-box' style='height:640px'><canvas id='mi_chart_2'></canvas></div></div>
+<div class='card'><h4>Target: <code>inverse_binding_energy</code></h4><div class='chart-box' style='height:640px'><canvas id='mi_chart_3'></canvas></div></div>
+<h3>6b · Permutation Importance</h3>
+<div class='desc'><p>Permutacyjna ważność cech mierzy rzeczywisty wkład każdej cechy w przewidywania wytrenowanego modelu. Procedura testowa: losowo przetasuj wartości jednej cechy we wszystkich próbkach testowych, a następnie zmierz, o ile wzrośnie średni błąd bezwzględny (MAE) modelu. Duży wzrost oznacza, że model w dużym stopniu polegał na tej cesze; wzrost bliski zeru oznacza, że model radziłby sobie prawie tak samo bez niej. Słupki błędu pokazują zmienność w 30 losowych przetasowaniach.</p></div>
+<div class='card'><h4>Permutation importance <span class='muted'>baseline MAE = 1485.4 cm⁻¹</span></h4><div class='chart-box' style='height:920px'><canvas id='permChart'></canvas></div></div>
+</section>
+<section id='results'><h2>7 · Model Results</h2>
+<h3>7a · Results table</h3>
+<div class='desc'><p>Tabela podsumowuje wyniki czterech wariantów modelu, z których każdy trenowany był na tych samych cechach, lecz przewidywał inną transformację docelowej energii. MAE (Średni Błąd Bezwzględny) to średni błąd przewidywania w cm⁻¹ — niższy jest lepszy. R² (współczynnik determinacji) mierzy frakcję wyjaśnionej wariancji — 1,0 to wartość idealna, 0,0 oznacza, że model nie radzi sobie lepiej niż przewidywanie średniej. Błąd maksymalny to najgorsze pojedyncze przewidywanie w zbiorze testowym.</p></div>
+<div class='table-wrap'><table><thead><tr>
+<th>Experiment</th>
+<th>Target</th>
+<th>MAE</th>
+<th>R²</th>
+<th>Max error</th>
+<th>g_J MAE</th>
+</tr></thead><tbody>
+<tr>
+<td>inv-binded_no-weights_no-ryd</td>
+<td>Inverse_Binding_Energy_cm-1</td>
+<td>6096.1 cm⁻¹</td>
+<td>-1.4414</td>
+<td>141799 cm⁻¹</td>
+<td>0.176</td>
+</tr>
+<tr>
+<td>raw_no-weights_no-ryd</td>
+<td>OBS.LEVEL</td>
+<td>1453.3 cm⁻¹</td>
+<td>0.9599</td>
+<td>9140 cm⁻¹</td>
+<td>0.098</td>
+</tr>
+<tr>
+<td>binded_no-weights_no-ryd</td>
+<td>Binding_Energy_cm-1</td>
+<td>1336.1 cm⁻¹</td>
+<td>0.9672</td>
+<td>7019 cm⁻¹</td>
+<td>0.110</td>
+</tr>
+<tr>
+<td>log-binded_no-weights_no-ryd</td>
+<td>Log_Binding_Energy_cm-1</td>
+<td>2349.6 cm⁻¹</td>
+<td>0.9310</td>
+<td>10823 cm⁻¹</td>
+<td>0.084</td>
+</tr>
+<tr>
+<td>raw_no-weights_no-ryd</td>
+<td>OBS.LEVEL</td>
+<td>1453.3 cm⁻¹</td>
+<td>0.9599</td>
+<td>9140 cm⁻¹</td>
+<td>0.098</td>
+</tr>
+<tr>
+<td>raw_no-weights_no-ryd</td>
+<td>OBS.LEVEL</td>
+<td>1453.3 cm⁻¹</td>
+<td>0.9599</td>
+<td>9140 cm⁻¹</td>
+<td>0.098</td>
+</tr>
+<tr>
+<td>raw_no-weights_no-ryd</td>
+<td>OBS.LEVEL</td>
+<td>1547.2 cm⁻¹</td>
+<td>0.9587</td>
+<td>7358 cm⁻¹</td>
+<td>0.177</td>
+</tr>
+<tr class='best'>
+<td>raw_no-weights_no-ryd</td>
+<td>OBS.LEVEL</td>
+<td>1275.5 cm⁻¹</td>
+<td>0.9696</td>
+<td>6843 cm⁻¹</td>
+<td>0.165</td>
+</tr>
+<tr>
+<td>raw_no-weights_no-ryd</td>
+<td>OBS.LEVEL</td>
+<td>1337.5 cm⁻¹</td>
+<td>0.9711</td>
+<td>6301 cm⁻¹</td>
+<td>0.154</td>
+</tr>
+<tr>
+<td>binded_no-weights_no-ryd</td>
+<td>Binding_Energy_cm-1</td>
+<td>1324.3 cm⁻¹</td>
+<td>0.9736</td>
+<td>5498 cm⁻¹</td>
+<td>0.213</td>
+</tr>
+</tbody></table></div>
+<h3>7b · Predicted vs Observed</h3>
+<div class='desc'><p>Każdy punkt reprezentuje jeden poziom energetyczny ze zbioru testowego. Oś X pokazuje eksperymentalnie zaobserwowaną energię (poprawną odpowiedź); oś Y pokazuje przewidywanie modelu. Punkty leżące na przerywantej linii przekątnej to doskonałe przewidywania. Punkty powyżej linii to przeszacowania; poniżej — niedoszacowania. Rozproszenie wokół przekątnej kwantyfikuje błąd modelu. Wyniki pokazano dla wszystkich czterech testowanych wariantów docelowych (surowa energia, energia wiązania, log-energia wiązania, odwrotna energia wiązania).</p></div>
+<div class='card'><div class='chart-box' style='height:560px'><canvas id='scatterChart'></canvas></div></div>
+</section>
+<section id='outlook'><h2>8 · Outlook</h2>
+<ul class='outlook'>
+<li><span class='bullet'>▸</span><span>Planowane przycinanie cech: gdy wyniki współliniowości (niniejszy raport) i permutacyjnej ważności cech na wytrenowanym modelu będą dostępne, nadmiarowe lub nieinformacyjne cechy zostaną usunięte w celu zmniejszenia przeuczenia i poprawy interpretowalności bez utraty dokładności.</span></li>
+<li><span class='bullet'>▸</span><span>Rozszerzenie na wiele pierwiastków: ten sam schemat cech oparty na fizyce zostanie rozszerzony na sąsiednie metale przejściowe z grupy żelaza: Fe, Ni i Sc, gdzie cechy na poziomie pierwiastka (Z_eff, ζ₃d), stałe w obrębie Co I, zaczną się zmieniać i nieść informację.</span></li>
+</ul></section>
+<footer class='page-foot'>
+Generated 2026-12-02 · element(s): Co · n = 363 samples · baseline MAE: 1485.4 cm⁻¹
+</footer>
+</main>
+<script>const REPORT_DATA = {"mi": [{"target": "log_binding_energy", "labels": ["comp1_S", "val_e1_n", "comp1_L", "subres_L", "comp3_L", "val_e1_l", "comp2_L", "S_qn", "S_sq", "unpaired_electrons", "n_components", "parity_computed", "has_subresultant", "comp3_S", "Z_eff_sq", "n_3d", "Z_eff", "d_from_half", "d_holes", "val_e9_l", "val_e9_n", "subres_S", "max_principal_n", "val_e8_n", "val_e8_l", "comp2_S", "L_qn", "L_sq", "lande_so_term", "J_sq", "J", "E_so_estimate"], "values": [0.4802, 0.4206, 0.4205, 0.3924, 0.3924, 0.3902, 0.3362, 0.3236, 0.3236, 0.3236, 0.2911, 0.2808, 0.2587, 0.2587, 0.2129, 0.2126, 0.2126, 0.2126, 0.2108, 0.2027, 0.2027, 0.1904, 0.173, 0.1449, 0.1449, 0.128, 0.1275, 0.1196, 0.0, 0.0, 0.0, 0.0], "colors": ["#1D9E75", "#1D9E75", "#1D9E75", "#1D9E75", "#1D9E75", "#1D9E75", "#1D9E75", "#1D9E75", "#1D9E75", "#1D9E75", "#1D9E75", "#1D9E75", "#1D9E75", "#1D9E75", "#1D9E75", "#888780", "#888780", "#888780", "#888780", "#888780", "#888780", "#888780", "#888780", "#888780", "#888780", "#888780", "#888780", "#888780", "#888780", "#888780", "#888780", "#888780"], "median": 0.2126}, {"target": "raw_energy (Level (cm-1))", "labels": ["comp1_S", "val_e1_n", "comp1_L", "subres_L", "comp3_L", "val_e1_l", "comp2_L", "S_qn", "S_sq", "unpaired_electrons", "n_components", "parity_computed", "has_subresultant", "comp3_S", "Z_eff_sq", "n_3d", "Z_eff", "d_from_half", "d_holes", "val_e9_l", "val_e9_n", "subres_S", "max_principal_n", "val_e8_n", "val_e8_l", "L_qn", "comp2_S", "L_sq", "lande_so_term", "J_sq", "J", "E_so_estimate"], "values": [0.4801, 0.4216, 0.4133, 0.3936, 0.3936, 0.39, 0.3357, 0.3249, 0.3249, 0.3249, 0.2909, 0.2806, 0.2578, 0.2578, 0.2116, 0.211, 0.211, 0.211, 0.2092, 0.2022, 0.2022, 0.1893, 0.1744, 0.1449, 0.1449, 0.1299, 0.1279, 0.122, 0.0, 0.0, 0.0, 0.0], "colors": ["#1D9E75", "#1D9E75", "#1D9E75", "#1D9E75", "#1D9E75", "#1D9E75", "#1D9E75", "#1D9E75", "#1D9E75", "#1D9E75", "#1D9E75", "#1D9E75", "#1D9E75", "#1D9E75", "#1D9E75", "#1D9E75", "#1D9E75", "#1D9E75", "#888780", "#888780", "#888780", "#888780", "#888780", "#888780", "#888780", "#888780", "#888780", "#888780", "#888780", "#888780", "#888780", "#888780"], "median": 0.211}, {"target": "binding_energy", "labels": ["comp1_S", "val_e1_n", "comp1_L", "subres_L", "comp3_L", "val_e1_l", "comp2_L", "S_qn", "S_sq", "unpaired_electrons", "n_components", "parity_computed", "has_subresultant", "comp3_S", "Z_eff_sq", "n_3d", "Z_eff", "d_from_half", "d_holes", "val_e9_l", "val_e9_n", "subres_S", "max_principal_n", "val_e8_n", "val_e8_l", "L_qn", "comp2_S", "L_sq", "lande_so_term", "J_sq", "J", "E_so_estimate"], "values": [0.4801, 0.4216, 0.4133, 0.3936, 0.3936, 0.39, 0.3357, 0.3249, 0.3249, 0.3249, 0.2909, 0.2806, 0.2578, 0.2578, 0.2116, 0.211, 0.211, 0.211, 0.2092, 0.2022, 0.2022, 0.1893, 0.1744, 0.1449, 0.1449, 0.1299, 0.1279, 0.122, 0.0, 0.0, 0.0, 0.0], "colors": ["#1D9E75", "#1D9E75", "#1D9E75", "#1D9E75", "#1D9E75", "#1D9E75", "#1D9E75", "#1D9E75", "#1D9E75", "#1D9E75", "#1D9E75", "#1D9E75", "#1D9E75", "#1D9E75", "#1D9E75", "#1D9E75", "#1D9E75", "#1D9E75", "#888780", "#888780", "#888780", "#888780", "#888780", "#888780", "#888780", "#888780", "#888780", "#888780", "#888780", "#888780", "#888780", "#888780"], "median": 0.211}, {"target": "inverse_binding_energy", "labels": ["comp1_S", "comp1_L", "val_e1_n", "subres_L", "comp3_L", "val_e1_l", "comp2_L", "S_qn", "unpaired_electrons", "S_sq", "n_components", "parity_computed", "has_subresultant", "comp3_S", "Z_eff_sq", "n_3d", "Z_eff", "d_from_half", "d_holes", "val_e9_l", "val_e9_n", "subres_S", "max_principal_n", "val_e8_n", "val_e8_l", "L_qn", "comp2_S", "L_sq", "lande_so_term", "J_sq", "J", "E_so_estimate"], "values": [0.4844, 0.4322, 0.417, 0.3925, 0.3899, 0.3824, 0.3393, 0.3247, 0.3247, 0.3218, 0.2948, 0.2802, 0.2597, 0.2597, 0.2125, 0.2122, 0.2122, 0.2122, 0.2104, 0.2037, 0.2037, 0.1905, 0.1682, 0.1443, 0.1443, 0.1304, 0.1277, 0.1258, 0.0, 0.0, 0.0, 0.0], "colors": ["#1D9E75", "#1D9E75", "#1D9E75", "#1D9E75", "#1D9E75", "#1D9E75", "#1D9E75", "#1D9E75", "#1D9E75", "#1D9E75", "#1D9E75", "#1D9E75", "#1D9E75", "#1D9E75", "#1D9E75", "#888780", "#888780", "#888780", "#888780", "#888780", "#888780", "#888780", "#888780", "#888780", "#888780", "#888780", "#888780", "#888780", "#888780", "#888780", "#888780", "#888780"], "median": 0.2122}], "perm": {"labels": ["val_e7_n", "val_e3_l", "total_electrons", "valence_electrons", "is_half_filled", "val_e5_l", "val_e2_n", "val_e2_l", "val_e3_n", "val_e7_l", "val_e4_n", "val_e4_l", "val_e5_n", "val_e6_l", "val_e6_n", "lande_g_theoretical", "lande_so_term", "J_sq", "S_sq", "d_from_half", "val_e8_n", "J", "Z_eff_sq", "max_principal_n", "val_e8_l", "d_holes", "n_3d", "comp3_S", "Z_eff", "has_subresultant", "L_sq", "result_L", "comp2_S", "comp3_L", "val_e9_l", "n_components", "comp2_L", "subres_L", "val_e9_n", "result_S", "subres_S", "comp1_L", "val_e1_l", "parity_computed", "comp1_S", "val_e1_n"], "values": [0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 103.707, 433.079, 528.744, 532.135, 690.047, 710.96, 775.323, 943.799, 979.833, 1074.71, 1223.822, 1245.086, 1289.903, 1414.645, 1479.552, 1516.456, 1535.48, 1649.558, 1693.741, 1729.095, 2038.13, 2103.768, 2122.148, 2128.922, 2162.752, 2335.106, 2402.645, 2534.303, 3347.534, 4205.708, 7946.728], "errors": [0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 40.349, 67.994, 77.981, 83.283, 80.914, 110.327, 93.374, 103.74, 138.665, 96.108, 150.969, 179.329, 136.077, 180.39, 164.45, 123.469, 164.911, 245.553, 218.699, 213.102, 249.568, 317.277, 209.143, 245.975, 244.808, 341.586, 317.784, 201.128, 299.714, 349.373, 700.907], "colors": ["#475569", "#475569", "#888780", "#888780", "#16a34a", "#475569", "#475569", "#475569", "#475569", "#475569", "#475569", "#475569", "#475569", "#475569", "#475569", "#888780", "#2563eb", "#2563eb", "#2563eb", "#16a34a", "#475569", "#475569", "#9333ea", "#475569", "#475569", "#16a34a", "#16a34a", "#dc2626", "#9333ea", "#dc2626", "#2563eb", "#888780", "#dc2626", "#dc2626", "#475569", "#dc2626", "#dc2626", "#dc2626", "#475569", "#888780", "#dc2626", "#dc2626", "#475569", "#dc2626", "#dc2626", "#475569"], "baseline": 1485.4}, "complexity": {"labels": ["0-component", "1-component", "2-component", "3-component"], "values": [2, 4, 124, 233]}, "scatter": {"datasets": [{"label": "Raw energy", "color": "#2563eb", "points": [{"x": 5075.79, "y": 6233.48}, {"x": 7442.4, "y": 7542.4}, {"x": 15184.01, "y": 14033.92}, {"x": 21920.05, "y": 13581.24}, {"x": 23152.54, "y": 14012.05}, {"x": 23611.69, "y": 24496.45}, {"x": 24326.05, "y": 24856.5}, {"x": 25232.74, "y": 26078.03}, {"x": 26250.47, "y": 31588.28}, {"x": 28470.45, "y": 28028.33}, {"x": 29563.11, "y": 29123.13}, {"x": 32027.44, "y": 31844.81}, {"x": 32464.69, "y": 32663.71}, {"x": 32781.67, "y": 32874.86}, {"x": 33449.09, "y": 36060.36}, {"x": 33462.8, "y": 33958.21}, {"x": 38902.84, "y": 38764.61}, {"x": 41225.71, "y": 40507.11}, {"x": 41918.35, "y": 41632.06}, {"x": 41968.82, "y": 44007.91}, {"x": 41982.61, "y": 44493.75}, {"x": 42866.71, "y": 45925.46}, {"x": 43425.66, "y": 43734.01}, {"x": 43537.66, "y": 43845.52}, {"x": 44201.85, "y": 44063.79}, {"x": 45105.56, "y": 45559.14}, {"x": 45540.19, "y": 47076.86}, {"x": 45766.6, "y": 47096.04}, {"x": 45876.53, "y": 45985.62}, {"x": 46222.95, "y": 45705.93}, {"x": 46502.07, "y": 49766.09}, {"x": 46706.77, "y": 47341.9}, {"x": 47528.41, "y": 48572.41}, {"x": 47612.11, "y": 46955.31}, {"x": 48105.96, "y": 48081.64}, {"x": 48201.55, "y": 53658.02}, {"x": 48718.52, "y": 54335.89}, {"x": 48753.66, "y": 44255.95}, {"x": 50578.64, "y": 50448.94}, {"x": 50738.18, "y": 51147.75}, {"x": 51052.91, "y": 50340.75}, {"x": 51139.35, "y": 51437.93}, {"x": 51159.98, "y": 47130.86}, {"x": 51170.07, "y": 50081.95}, {"x": 51200.56, "y": 53345.07}, {"x": 51731.56, "y": 51900.39}, {"x": 52161.96, "y": 52004.63}, {"x": 52355.09, "y": 46596.91}, {"x": 52390.28, "y": 52480.88}, {"x": 52476.59, "y": 52671.69}, {"x": 52702.69, "y": 52568.84}, {"x": 52775.4, "y": 51315.76}, {"x": 52796.11, "y": 52676.05}, {"x": 53103.69, "y": 51942.29}, {"x": 53195.95, "y": 52706.92}, {"x": 53275.96, "y": 50746.23}, {"x": 53387.65, "y": 53379.18}, {"x": 53728.23, "y": 53869.62}, {"x": 53729.71, "y": 53747.64}, {"x": 54315.61, "y": 54763.68}, {"x": 54352.23, "y": 54356.96}, {"x": 54356.35, "y": 53819.35}, {"x": 54682.81, "y": 54637.37}, {"x": 54860.93, "y": 52351.14}, {"x": 54958.98, "y": 55291.43}, {"x": 55226.86, "y": 50091.21}, {"x": 55282.93, "y": 54713.36}, {"x": 55508.72, "y": 52793.86}, {"x": 55632.02, "y": 55820.68}, {"x": 55737.81, "y": 57522.77}, {"x": 56637.39, "y": 58577.45}, {"x": 58589.07, "y": 59863.77}, {"x": 59951.3, "y": 60714.48}]}, {"label": "Binding energy", "color": "#16a34a", "points": [{"x": 5075.79, "y": 5807.89}, {"x": 7442.4, "y": 7123.38}, {"x": 15184.01, "y": 14368.09}, {"x": 21920.05, "y": 15530.3}, {"x": 23152.54, "y": 16146.64}, {"x": 23611.69, "y": 24184.2}, {"x": 24326.05, "y": 24923.53}, {"x": 25232.74, "y": 25609.84}, {"x": 26250.47, "y": 28962.43}, {"x": 28470.45, "y": 28544.33}, {"x": 29563.11, "y": 29646.85}, {"x": 32027.44, "y": 31745.17}, {"x": 32464.69, "y": 32702.63}, {"x": 32781.67, "y": 33038.09}, {"x": 33449.09, "y": 36032.83}, {"x": 33462.8, "y": 33556.46}, {"x": 38902.84, "y": 38740.67}, {"x": 41225.71, "y": 40232.29}, {"x": 41918.35, "y": 41733.16}, {"x": 41968.82, "y": 44316.19}, {"x": 41982.61, "y": 44544.65}, {"x": 42866.71, "y": 43703.44}, {"x": 43425.66, "y": 44159.36}, {"x": 43537.66, "y": 44093.99}, {"x": 44201.85, "y": 44138.6}, {"x": 45105.56, "y": 45318.57}, {"x": 45540.19, "y": 44684.2}, {"x": 45766.6, "y": 46780.0}, {"x": 45876.53, "y": 45766.22}, {"x": 46222.95, "y": 45653.63}, {"x": 46502.07, "y": 50318.68}, {"x": 46706.77, "y": 48108.4}, {"x": 47528.41, "y": 49470.28}, {"x": 47612.11, "y": 48064.2}, {"x": 48105.96, "y": 49943.21}, {"x": 48201.55, "y": 53657.75}, {"x": 48718.52, "y": 54281.99}, {"x": 48753.66, "y": 43962.21}, {"x": 50578.64, "y": 50211.88}, {"x": 50738.18, "y": 51638.07}, {"x": 51052.91, "y": 49938.94}, {"x": 51139.35, "y": 51513.27}, {"x": 51159.98, "y": 45372.91}, {"x": 51170.07, "y": 49985.08}, {"x": 51200.56, "y": 52636.3}, {"x": 51731.56, "y": 52469.25}, {"x": 52161.96, "y": 51986.42}, {"x": 52355.09, "y": 45579.72}, {"x": 52390.28, "y": 52217.58}, {"x": 52476.59, "y": 52341.56}, {"x": 52702.69, "y": 52500.48}, {"x": 52775.4, "y": 51825.52}, {"x": 52796.11, "y": 52884.95}, {"x": 53103.69, "y": 51463.84}, {"x": 53195.95, "y": 53104.73}, {"x": 53275.96, "y": 51510.99}, {"x": 53387.65, "y": 53008.32}, {"x": 53728.23, "y": 54088.33}, {"x": 53729.71, "y": 53667.97}, {"x": 54315.61, "y": 54534.95}, {"x": 54352.23, "y": 54347.47}, {"x": 54356.35, "y": 54239.98}, {"x": 54682.81, "y": 54544.38}, {"x": 54860.93, "y": 52145.11}, {"x": 54958.98, "y": 55355.18}, {"x": 55226.86, "y": 53896.18}, {"x": 55282.93, "y": 55048.02}, {"x": 55508.72, "y": 54827.92}, {"x": 55632.02, "y": 56331.77}, {"x": 55737.81, "y": 58837.06}, {"x": 56637.39, "y": 58087.13}, {"x": 58589.07, "y": 58190.46}, {"x": 59951.3, "y": 60107.19}]}, {"label": "Log-binding", "color": "#dc2626", "points": [{"x": 5075.79, "y": 12991.78}, {"x": 7442.4, "y": 320.02}, {"x": 15184.01, "y": 21114.12}, {"x": 21920.05, "y": 16424.25}, {"x": 23152.54, "y": 18955.7}, {"x": 23611.69, "y": 34434.94}, {"x": 24326.05, "y": 31231.01}, {"x": 25232.74, "y": 21376.61}, {"x": 26250.47, "y": 22155.37}, {"x": 28470.45, "y": 24500.43}, {"x": 29563.11, "y": 28479.72}, {"x": 32027.44, "y": 33779.04}, {"x": 32464.69, "y": 32618.91}, {"x": 32781.67, "y": 35009.08}, {"x": 33449.09, "y": 33671.76}, {"x": 33462.8, "y": 33441.02}, {"x": 38902.84, "y": 37843.03}, {"x": 41225.71, "y": 46485.82}, {"x": 41918.35, "y": 45086.72}, {"x": 41968.82, "y": 40083.7}, {"x": 41982.61, "y": 41872.98}, {"x": 42866.71, "y": 47184.48}, {"x": 43425.66, "y": 45627.59}, {"x": 43537.66, "y": 44715.26}, {"x": 44201.85, "y": 45127.89}, {"x": 45105.56, "y": 44677.44}, {"x": 45540.19, "y": 46540.07}, {"x": 45766.6, "y": 49068.96}, {"x": 45876.53, "y": 44980.66}, {"x": 46222.95, "y": 45413.77}, {"x": 46502.07, "y": 49076.2}, {"x": 46706.77, "y": 47376.7}, {"x": 47528.41, "y": 45649.47}, {"x": 47612.11, "y": 48955.52}, {"x": 48105.96, "y": 49013.52}, {"x": 48201.55, "y": 51874.36}, {"x": 48718.52, "y": 51513.25}, {"x": 48753.66, "y": 47069.77}, {"x": 50578.64, "y": 46753.62}, {"x": 50738.18, "y": 50757.57}, {"x": 51052.91, "y": 48948.85}, {"x": 51139.35, "y": 49578.54}, {"x": 51159.98, "y": 45937.67}, {"x": 51170.07, "y": 48179.13}, {"x": 51200.56, "y": 49560.51}, {"x": 51731.56, "y": 50392.72}, {"x": 52161.96, "y": 51206.41}, {"x": 52355.09, "y": 45103.65}, {"x": 52390.28, "y": 49873.27}, {"x": 52476.59, "y": 50380.13}, {"x": 52702.69, "y": 52674.24}, {"x": 52775.4, "y": 50866.32}, {"x": 52796.11, "y": 50574.65}, {"x": 53103.69, "y": 48771.19}, {"x": 53195.95, "y": 50701.72}, {"x": 53275.96, "y": 50602.25}, {"x": 53387.65, "y": 52716.12}, {"x": 53728.23, "y": 53788.29}, {"x": 53729.71, "y": 52190.03}, {"x": 54315.61, "y": 54619.12}, {"x": 54352.23, "y": 54032.07}, {"x": 54356.35, "y": 53617.79}, {"x": 54682.81, "y": 54777.47}, {"x": 54860.93, "y": 51080.43}, {"x": 54958.98, "y": 54605.05}, {"x": 55226.86, "y": 53666.0}, {"x": 55282.93, "y": 54581.41}, {"x": 55508.72, "y": 54390.37}, {"x": 55632.02, "y": 53504.19}, {"x": 55737.81, "y": 56700.72}, {"x": 56637.39, "y": 55612.56}, {"x": 58589.07, "y": 56928.09}, {"x": 59951.3, "y": 58477.16}]}, {"label": "Inverse-binding", "color": "#9333ea", "points": [{"x": 5075.79, "y": -136722.85}, {"x": 7442.4, "y": -716.67}, {"x": 15184.01, "y": -23005.75}, {"x": 21920.05, "y": 19036.18}, {"x": 23152.54, "y": 19833.89}, {"x": 23611.69, "y": 35632.27}, {"x": 24326.05, "y": 22505.75}, {"x": 25232.74, "y": -32859.1}, {"x": 26250.47, "y": 21827.96}, {"x": 28470.45, "y": 34879.98}, {"x": 29563.11, "y": 22210.62}, {"x": 32027.44, "y": 33520.76}, {"x": 32464.69, "y": 28302.21}, {"x": 32781.67, "y": 39535.69}, {"x": 33449.09, "y": 33740.15}, {"x": 33462.8, "y": 34180.49}, {"x": 38902.84, "y": 45883.25}, {"x": 41225.71, "y": 47089.04}, {"x": 41918.35, "y": 45888.37}, {"x": 41968.82, "y": 39069.86}, {"x": 41982.61, "y": 41605.31}, {"x": 42866.71, "y": 47983.78}, {"x": 43425.66, "y": 45747.09}, {"x": 43537.66, "y": 46666.66}, {"x": 44201.85, "y": 46857.34}, {"x": 45105.56, "y": 42431.99}, {"x": 45540.19, "y": 50634.93}, {"x": 45766.6, "y": 52120.94}, {"x": 45876.53, "y": 44496.25}, {"x": 46222.95, "y": 52787.51}, {"x": 46502.07, "y": 51129.24}, {"x": 46706.77, "y": 53454.09}, {"x": 47528.41, "y": 46525.22}, {"x": 47612.11, "y": 49300.74}, {"x": 48105.96, "y": 51556.04}, {"x": 48201.55, "y": 53424.33}, {"x": 48718.52, "y": 53435.88}, {"x": 48753.66, "y": 47378.9}, {"x": 50578.64, "y": 48681.88}, {"x": 50738.18, "y": 52357.75}, {"x": 51052.91, "y": 51585.95}, {"x": 51139.35, "y": 52575.09}, {"x": 51159.98, "y": 43246.1}, {"x": 51170.07, "y": 51462.89}, {"x": 51200.56, "y": 52895.65}, {"x": 51731.56, "y": 52602.93}, {"x": 52161.96, "y": 52349.99}, {"x": 52355.09, "y": 37293.75}, {"x": 52390.28, "y": 50731.91}, {"x": 52476.59, "y": 51310.03}, {"x": 52702.69, "y": 50405.89}, {"x": 52775.4, "y": 52318.54}, {"x": 52796.11, "y": 52649.7}, {"x": 53103.69, "y": 51390.7}, {"x": 53195.95, "y": 51467.13}, {"x": 53275.96, "y": 50687.6}, {"x": 53387.65, "y": 54974.1}, {"x": 53728.23, "y": 53458.11}, {"x": 53729.71, "y": 52935.43}, {"x": 54315.61, "y": 55778.55}, {"x": 54352.23, "y": 54852.84}, {"x": 54356.35, "y": 53361.91}, {"x": 54682.81, "y": 54438.81}, {"x": 54860.93, "y": 52400.82}, {"x": 54958.98, "y": 56287.18}, {"x": 55226.86, "y": 53337.86}, {"x": 55282.93, "y": 55492.27}, {"x": 55508.72, "y": 53448.97}, {"x": 55632.02, "y": 55421.9}, {"x": 55737.81, "y": 56694.97}, {"x": 56637.39, "y": 55365.52}, {"x": 58589.07, "y": 56455.74}, {"x": 59951.3, "y": 58667.73}]}, {"label": "raw_no-weights_no-ryd_ev9", "color": "#BA7517", "points": [{"x": 5075.79, "y": 6233.48}, {"x": 7442.4, "y": 7542.4}, {"x": 15184.01, "y": 14033.92}, {"x": 21920.05, "y": 13581.24}, {"x": 23152.54, "y": 14012.05}, {"x": 23611.69, "y": 24496.45}, {"x": 24326.05, "y": 24856.5}, {"x": 25232.74, "y": 26078.03}, {"x": 26250.47, "y": 31588.28}, {"x": 28470.45, "y": 28028.33}, {"x": 29563.11, "y": 29123.13}, {"x": 32027.44, "y": 31844.81}, {"x": 32464.69, "y": 32663.71}, {"x": 32781.67, "y": 32874.86}, {"x": 33449.09, "y": 36060.36}, {"x": 33462.8, "y": 33958.21}, {"x": 38902.84, "y": 38764.61}, {"x": 41225.71, "y": 40507.11}, {"x": 41918.35, "y": 41632.06}, {"x": 41968.82, "y": 44007.91}, {"x": 41982.61, "y": 44493.75}, {"x": 42866.71, "y": 45925.46}, {"x": 43425.66, "y": 43734.01}, {"x": 43537.66, "y": 43845.52}, {"x": 44201.85, "y": 44063.79}, {"x": 45105.56, "y": 45559.14}, {"x": 45540.19, "y": 47076.86}, {"x": 45766.6, "y": 47096.04}, {"x": 45876.53, "y": 45985.62}, {"x": 46222.95, "y": 45705.93}, {"x": 46502.07, "y": 49766.09}, {"x": 46706.77, "y": 47341.9}, {"x": 47528.41, "y": 48572.41}, {"x": 47612.11, "y": 46955.31}, {"x": 48105.96, "y": 48081.64}, {"x": 48201.55, "y": 53658.02}, {"x": 48718.52, "y": 54335.89}, {"x": 48753.66, "y": 44255.95}, {"x": 50578.64, "y": 50448.94}, {"x": 50738.18, "y": 51147.75}, {"x": 51052.91, "y": 50340.75}, {"x": 51139.35, "y": 51437.93}, {"x": 51159.98, "y": 47130.86}, {"x": 51170.07, "y": 50081.95}, {"x": 51200.56, "y": 53345.07}, {"x": 51731.56, "y": 51900.39}, {"x": 52161.96, "y": 52004.63}, {"x": 52355.09, "y": 46596.91}, {"x": 52390.28, "y": 52480.88}, {"x": 52476.59, "y": 52671.69}, {"x": 52702.69, "y": 52568.84}, {"x": 52775.4, "y": 51315.76}, {"x": 52796.11, "y": 52676.05}, {"x": 53103.69, "y": 51942.29}, {"x": 53195.95, "y": 52706.92}, {"x": 53275.96, "y": 50746.23}, {"x": 53387.65, "y": 53379.18}, {"x": 53728.23, "y": 53869.62}, {"x": 53729.71, "y": 53747.64}, {"x": 54315.61, "y": 54763.68}, {"x": 54352.23, "y": 54356.96}, {"x": 54356.35, "y": 53819.35}, {"x": 54682.81, "y": 54637.37}, {"x": 54860.93, "y": 52351.14}, {"x": 54958.98, "y": 55291.43}, {"x": 55226.86, "y": 50091.21}, {"x": 55282.93, "y": 54713.36}, {"x": 55508.72, "y": 52793.86}, {"x": 55632.02, "y": 55820.68}, {"x": 55737.81, "y": 57522.77}, {"x": 56637.39, "y": 58577.45}, {"x": 58589.07, "y": 59863.77}, {"x": 59951.3, "y": 60714.48}]}, {"label": "binded_no-weights_no-ryd_ev9", "color": "#0EA5E9", "points": [{"x": 5075.79, "y": 5667.53}, {"x": 7442.4, "y": 7785.49}, {"x": 15184.01, "y": 15150.05}, {"x": 21920.05, "y": 18195.56}, {"x": 23152.54, "y": 18624.55}, {"x": 23611.69, "y": 25362.55}, {"x": 24326.05, "y": 25337.11}, {"x": 25232.74, "y": 25501.84}, {"x": 26250.47, "y": 27239.26}, {"x": 28470.45, "y": 28160.72}, {"x": 29563.11, "y": 29826.88}, {"x": 32027.44, "y": 31887.28}, {"x": 32464.69, "y": 32786.08}, {"x": 32781.67, "y": 32787.14}, {"x": 33449.09, "y": 35738.94}, {"x": 33462.8, "y": 33879.36}, {"x": 38902.84, "y": 38777.23}, {"x": 41225.71, "y": 40089.34}, {"x": 41918.35, "y": 41645.6}, {"x": 41968.82, "y": 44779.96}, {"x": 41982.61, "y": 45573.01}, {"x": 42866.71, "y": 43300.74}, {"x": 43425.66, "y": 44464.22}, {"x": 43537.66, "y": 44770.57}, {"x": 44201.85, "y": 43708.96}, {"x": 45105.56, "y": 45566.55}, {"x": 45540.19, "y": 44352.54}, {"x": 45766.6, "y": 47384.55}, {"x": 45876.53, "y": 46162.56}, {"x": 46222.95, "y": 45710.49}, {"x": 46502.07, "y": 48697.68}, {"x": 46706.77, "y": 46978.64}, {"x": 47528.41, "y": 45279.83}, {"x": 47612.11, "y": 47164.85}, {"x": 48105.96, "y": 48000.69}, {"x": 48201.55, "y": 53665.13}, {"x": 48718.52, "y": 54216.5}, {"x": 48753.66, "y": 44035.07}, {"x": 50578.64, "y": 50213.69}, {"x": 50738.18, "y": 51411.21}, {"x": 51052.91, "y": 50365.67}, {"x": 51139.35, "y": 51389.5}, {"x": 51159.98, "y": 46704.56}, {"x": 51170.07, "y": 50324.75}, {"x": 51200.56, "y": 53927.07}, {"x": 51731.56, "y": 52033.18}, {"x": 52161.96, "y": 52733.47}, {"x": 52355.09, "y": 47742.17}, {"x": 52390.28, "y": 52040.98}, {"x": 52476.59, "y": 52058.41}, {"x": 52702.69, "y": 50749.76}, {"x": 52775.4, "y": 51185.1}, {"x": 52796.11, "y": 49569.81}, {"x": 53103.69, "y": 48632.7}, {"x": 53195.95, "y": 51999.56}, {"x": 53275.96, "y": 52515.14}, {"x": 53387.65, "y": 52703.49}, {"x": 53728.23, "y": 54026.86}, {"x": 53729.71, "y": 53956.37}, {"x": 54315.61, "y": 54809.32}, {"x": 54352.23, "y": 54053.91}, {"x": 54356.35, "y": 54409.77}, {"x": 54682.81, "y": 55078.76}, {"x": 54860.93, "y": 52884.43}, {"x": 54958.98, "y": 55130.29}, {"x": 55226.86, "y": 51724.62}, {"x": 55282.93, "y": 55777.72}, {"x": 55508.72, "y": 54886.1}, {"x": 55632.02, "y": 56128.45}, {"x": 55737.81, "y": 57336.72}, {"x": 56637.39, "y": 56987.34}, {"x": 58589.07, "y": 56863.38}, {"x": 59951.3, "y": 60646.78}]}], "diag": {"min": 5075.79, "max": 59951.3}}};</script>
+<script>
+const D = REPORT_DATA;
+const FONT = "'IBM Plex Sans', sans-serif";
+Chart.defaults.font.family = FONT;
+
+// Custom horizontal error-bar plugin (no external dependency).
+const errBarsH = {
+  id:'errBarsH',
+  afterDatasetsDraw(chart){
+    const errs = chart.$errors;
+    if(!errs) return;
+    const {ctx, scales:{x}} = chart;
+    const meta = chart.getDatasetMeta(0);
+    ctx.save(); ctx.strokeStyle='#334155'; ctx.lineWidth=1;
+    meta.data.forEach((bar,i)=>{
+      const v = chart.data.datasets[0].data[i], e = errs[i];
+      if(e==null) return;
+      const yC = bar.y, xp = x.getPixelForValue(v+e), xm = x.getPixelForValue(v-e);
+      ctx.beginPath();
+      ctx.moveTo(xm,yC); ctx.lineTo(xp,yC);
+      ctx.moveTo(xm,yC-4); ctx.lineTo(xm,yC+4);
+      ctx.moveTo(xp,yC-4); ctx.lineTo(xp,yC+4);
+      ctx.stroke();
+    });
+    ctx.restore();
+  }
+};
+
+// Mutual information charts
+(D.mi||[]).forEach((m,i)=>{
+  const el = document.getElementById('mi_chart_'+i);
+  if(!el) return;
+  new Chart(el, {
+    type:'bar',
+    data:{ labels:m.labels, datasets:[{ data:m.values, backgroundColor:m.colors }] },
+    options:{ indexAxis:'y', responsive:true, maintainAspectRatio:false,
+      plugins:{ legend:{display:false},
+        tooltip:{callbacks:{label:c=>'MI: '+c.parsed.x.toFixed(4)}} },
+      scales:{ x:{ beginAtZero:true, title:{display:true,text:'Mutual information'} },
+               y:{ ticks:{ font:{size:11} } } } }
+  });
+});
+
+// Permutation importance with error bars
+if(D.perm){
+  const el = document.getElementById('permChart');
+  if(el){
+    const ch = new Chart(el, {
+      type:'bar',
+      data:{ labels:D.perm.labels, datasets:[{ data:D.perm.values, backgroundColor:D.perm.colors }] },
+      options:{ indexAxis:'y', responsive:true, maintainAspectRatio:false,
+        plugins:{ legend:{display:false},
+          tooltip:{callbacks:{label:c=>'ΔMAE: '+c.parsed.x.toFixed(2)+' cm⁻¹'}} },
+        scales:{ x:{ title:{display:true,text:'Mean MAE increase (cm⁻¹)'} },
+                 y:{ ticks:{ font:{size:11} } } } },
+      plugins:[errBarsH]
+    });
+    ch.$errors = D.perm.errors;
+    ch.update();
+  }
+}
+
+// Configuration complexity doughnut
+(function(){
+  const el = document.getElementById('complexityChart');
+  if(!el || !D.complexity || !D.complexity.values.length) return;
+  const palette = ['#2563eb','#16a34a','#9333ea','#dc2626','#BA7517','#0EA5E9'];
+  new Chart(el, {
+    type:'doughnut',
+    data:{ labels:D.complexity.labels,
+      datasets:[{ data:D.complexity.values,
+        backgroundColor:D.complexity.labels.map((_,i)=>palette[i%palette.length]) }] },
+    options:{ responsive:true, maintainAspectRatio:false,
+      plugins:{ legend:{position:'right'},
+        tooltip:{callbacks:{label:c=>c.label+': '+c.parsed+' levels'}} } }
+  });
+})();
+
+// Predicted vs observed scatter
+(function(){
+  const el = document.getElementById('scatterChart');
+  if(!el || !D.scatter) return;
+  const ds = D.scatter.datasets.map(s=>({
+    type:'scatter', label:s.label, data:s.points,
+    backgroundColor:s.color, pointRadius:3, pointHoverRadius:5 }));
+  const d = D.scatter.diag;
+  ds.push({ type:'line', label:'perfect prediction',
+    data:[{x:d.min,y:d.min},{x:d.max,y:d.max}],
+    borderColor:'#64748b', borderDash:[6,5], borderWidth:1.5,
+    pointRadius:0, fill:false });
+  new Chart(el, {
+    data:{ datasets:ds },
+    options:{ responsive:true, maintainAspectRatio:false,
+      plugins:{ legend:{position:'top'} },
+      scales:{ x:{ title:{display:true,text:'Observed energy (cm⁻¹)'} },
+               y:{ title:{display:true,text:'Predicted energy (cm⁻¹)'} } } }
+  });
+})();
+
+// Click-to-sort tables
+function sortTable(id, th){
+  const table = document.getElementById(id);
+  const tbody = table.tBodies[0];
+  const idx = Array.from(th.parentNode.children).indexOf(th);
+  const asc = !(th.dataset.asc === 'true');
+  th.dataset.asc = asc;
+  const rows = Array.from(tbody.rows);
+  rows.sort((a,b)=>{
+    let x = a.cells[idx].dataset.v, y = b.cells[idx].dataset.v;
+    const nx = parseFloat(x), ny = parseFloat(y);
+    if(!isNaN(nx) && !isNaN(ny)){ return asc ? nx-ny : ny-nx; }
+    return asc ? String(x).localeCompare(y) : String(y).localeCompare(x);
+  });
+  rows.forEach(r=>tbody.appendChild(r));
+}
+</script>
+</body></html>
